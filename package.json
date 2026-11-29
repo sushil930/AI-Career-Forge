@@ -96,5 +96,11 @@
   "bugs": {
     "url": "https://github.com/sushil930/ai-career-forge/issues"
   },
-  "homepage": "https://github.com/sushil930/ai-career-forge#readme"
+  "homepage": "https://github.com/sushil930/ai-career-forge#readme",
+  "allowScripts": {
+    "@firebase/util": true,
+    "@swc/core": true,
+    "esbuild": true,
+    "protobufjs": true
+  }
 }
