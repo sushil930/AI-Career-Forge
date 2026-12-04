@@ -1,4 +1,5 @@
 import admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
 import dotenv from 'dotenv';
 import path from 'path';
 
@@ -28,8 +29,11 @@ try {
         console.log('[firebase-config]: Firebase Admin SDK already initialized.');
     }
 
-    // Get the initialized services
-    db = admin.firestore();
+    // Get the initialized services (use named Firestore database when configured)
+    const firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim();
+    db = firestoreDatabaseId && firestoreDatabaseId !== '(default)'
+        ? getFirestore(firestoreDatabaseId)
+        : admin.firestore();
     auth = admin.auth();
 
 } catch (error) {
