@@ -16,7 +16,6 @@ import NotFound from "./pages/NotFound";
 import { DashboardLayout } from "./components/dashboard/DashboardLayout";
 import DashboardHome from "./pages/dashboard/DashboardHome";
 import CoverLetterGenerator from "./pages/dashboard/CoverLetterGenerator";
-import MyResumes from "./pages/dashboard/MyResumes";
 import HelpAndTips from "./pages/dashboard/HelpAndTips";
 import PageRefresh from "./components/PageRefresh";
 
@@ -116,7 +115,6 @@ const App = () => (
               <Route path="builder" element={<ResumeBuilder />} />
               <Route path="job-match" element={<JobMatch />} />
               <Route path="cover-letter" element={<CoverLetterGenerator />} />
-              <Route path="my-resumes" element={<MyResumes />} />
               <Route path="help" element={<HelpAndTips />} />
             </Route>
           </Route>

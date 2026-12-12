@@ -1,16 +1,9 @@
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth.middleware';
 // Import controller
-import { generateResume, downloadGeneratedResume, getGeneratedResumes } from '../controllers/builder.controller';
+import { generateResume, downloadGeneratedResume } from '../controllers/builder.controller';
 
 const router = Router();
-
-// GET /api/builder/generated - Get list of generated resumes for the user
-router.get(
-    '/generated',
-    authenticateToken,
-    getGeneratedResumes
-);
 
 // POST /api/builder/generate - Generate a resume based on input data
 router.post(

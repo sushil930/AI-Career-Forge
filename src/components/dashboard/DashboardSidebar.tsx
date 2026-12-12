@@ -5,7 +5,6 @@ import {
   BookOpen, 
   BarChart, 
   Upload, 
-  List, 
   HelpCircle, 
   FileEdit, 
   ChevronRight, 
@@ -62,13 +61,7 @@ export function DashboardSidebar() {
       isNew: true 
     },
     { 
-      title: "My Documents", 
-      path: "/dashboard/my-resumes", 
-      icon: List,
-      count: 0 
-    },
-    { 
-      title: "Help & Tips", 
+      title: "Help & Tips",  
       path: "/dashboard/help", 
       icon: HelpCircle,
       count: 0 
