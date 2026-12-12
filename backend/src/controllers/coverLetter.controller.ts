@@ -11,12 +11,7 @@ interface ApiError extends Error {
 import admin from 'firebase-admin';
 import { db } from '../config/firebase.config'; // Import Firestore instance
 import { Resume } from '../models/resume.model'; // Import Resume interface
-import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai'; // Import Gemini AI
-
-// Initialize Google Generative AI
-// Ensure GEMINI_API_KEY is set in your environment variables
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
-const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash-latest" }); // Use the same model as resume analysis
+import { generateGeminiText, isInvalidGeminiKeyError } from '../services/gemini.service';
 
 interface CustomRequest extends Request {
     user?: admin.auth.DecodedIdToken;
@@ -113,25 +108,11 @@ export const generateCoverLetterController = async (req: CustomRequest, res: Res
         console.log(`[CoverLetterGen] Prompt constructed for Gemini. Template: ${selectedTemplate}`);
         
         // 3. Call AI service to generate the cover letter
-        const generationConfig = {
-            temperature: 0.6, // Slightly more creative than resume analysis
-            topK: 1,
+        const generatedCoverLetter = await generateGeminiText(prompt, {
+            temperature: 0.6,
             topP: 0.95,
-            maxOutputTokens: 3072, // Allow for longer cover letter text
-        };
-        const safetySettings = [
-            { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-        ];
-        
-        const result = await model.generateContent(
-            prompt
-            // Pass config if needed: { generationConfig, safetySettings }
-        );
-        const response = await result.response;
-        const generatedCoverLetter = response.text();
+            maxOutputTokens: 3072,
+        });
         
         if (!generatedCoverLetter || generatedCoverLetter.trim() === '') {
             console.error(`[CoverLetterGen] Gemini returned empty response for user ${userId}, resume ${selectedResume}`);
@@ -151,7 +132,7 @@ export const generateCoverLetterController = async (req: CustomRequest, res: Res
         if (error instanceof Error) {
             console.error(`[CoverLetterGen] Error for user ${req.user?.uid}, resume ${req.body.selectedResume}:`, error.message);
             let errorMessage = 'Failed to generate cover letter due to an internal error.';
-            if (error.message.includes('GOOGLE_API_KEY_INVALID') || error.message.includes('API key not valid')) {
+            if (isInvalidGeminiKeyError(error)) {
                 errorMessage = 'Internal Server Error: Invalid Gemini API Key configured.';
             } else if (error.message.includes('429') || error.message.includes('rate limit')) {
                 errorMessage = 'AI service is busy. Please try again in a moment.';

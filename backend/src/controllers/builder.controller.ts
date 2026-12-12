@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 // import admin from 'firebase-admin'; // Keep for FieldValue
-import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
+import { generateGeminiText, isInvalidGeminiKeyError } from '../services/gemini.service';
 import { GeneratedResume, ResumeInputData } from '../models/generated-resume.model';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 // Import initialized db from config
@@ -12,11 +12,6 @@ interface CustomRequest extends Request {
 }
 
 // const db = admin.firestore(); // Removed: Use imported db
-
-// Re-initialize AI client (Consider centralizing this later)
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
-// const model = genAI.getGenerativeModel({ model: "gemini-pro" }); // Old model
-const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash-latest" }); // Use current recommended model
 
 // Helper function to format input data for the prompt (optional but good practice)
 const formatInputForPrompt = (data: ResumeInputData): string => {
@@ -67,22 +62,11 @@ export const generateResume = async (req: CustomRequest, res: Response): Promise
           Generated Resume Text:
         `;
 
-        // --- Call Gemini API --- 
-        const generationConfig = { temperature: 0.5 }; // Allow some creativity
-        const safetySettings = [
-            { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-        ];
-
+        // --- Call Gemini API ---
         console.log(`[builder]: Sending prompt to Gemini for user: ${userId}`);
-        const result = await model.generateContent(
-            prompt
-            // { generationConfig, safetySettings } // Consider enabling these
-        );
-        const response = await result.response;
-        const generatedText = response.text();
+        const generatedText = await generateGeminiText(prompt, {
+            temperature: 0.5,
+        });
         console.log(`[builder]: Received generated text from Gemini for user: ${userId}`);
 
         // --- Save to Firestore --- 
@@ -103,7 +87,7 @@ export const generateResume = async (req: CustomRequest, res: Response): Promise
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error("[builder]: Resume generation error:", error.message);
-            if (error.message.includes('GOOGLE_API_KEY_INVALID')) {
+            if (isInvalidGeminiKeyError(error)) {
                 res.status(500).json({ message: 'Internal Server Error: Invalid Gemini API Key configured.' });
             } else {
                 res.status(500).json({ message: 'Internal server error during resume generation', error: error.message });

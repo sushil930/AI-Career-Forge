@@ -14,7 +14,7 @@ interface AnalysisResult {
     // Add other properties as they become clear from AI response structure
 }
 import admin from 'firebase-admin';
-import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
+import { generateGeminiText, isInvalidGeminiKeyError, parseGeminiJson } from '../services/gemini.service';
 import { Resume } from '../models/resume.model'; // To potentially fetch resume by ID
 // Import initialized db from config
 import { db } from '../config/firebase.config';
@@ -26,11 +26,6 @@ interface CustomRequest extends Request {
 }
 
 // const db = admin.firestore(); // Removed: Use imported db
-
-// Re-initialize AI client (Consider centralizing this later)
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
-// const model = genAI.getGenerativeModel({ model: "gemini-pro" }); // Old model
-const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash-latest" }); // Use current recommended model
 
 export const matchResumeToJob = async (req: CustomRequest, res: Response): Promise<void> => {
     try {
@@ -140,37 +135,22 @@ export const matchResumeToJob = async (req: CustomRequest, res: Response): Promi
           JSON Response:
         `;
 
-        // --- Call Gemini API --- 
-        const generationConfig = { temperature: 0.3 }; // Balance between accuracy and slight variation
-        const safetySettings = [
-            { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-        ];
-
+        // --- Call Gemini API ---
         console.log(`[match]: Sending comparison prompt to Gemini for user ${userId}. Prompt length (approx): ${prompt.length}`);
-        const result = await model.generateContent(
-            prompt,
-            // generationConfig, // Consider re-adding if issues persist with default settings
-            // safetySettings  // Consider re-adding if issues persist with default settings
-        );
-        const response = await result.response;
-        const aiTextResponse = response.text();
+        const aiTextResponse = await generateGeminiText(prompt, {
+            temperature: 0.3,
+            responseMimeType: 'application/json',
+        });
         console.log(`[match]: Received raw comparison response from Gemini for user ${userId}. Length: ${aiTextResponse.length}`);
 
-        // --- Parse Gemini Response --- 
+        // --- Parse Gemini Response ---
         let analysisResult: AnalysisResult = {};
         try {
-            // Improved JSON extraction: look for JSON block specifically
-            const jsonMatch = aiTextResponse.match(/```json\n(\{.*?\})\n```/s) || aiTextResponse.match(/(\{.*?\})/s);
-            if (jsonMatch && jsonMatch[1]) {
-                analysisResult = JSON.parse(jsonMatch[1]);
-                console.log(`[match]: Successfully parsed JSON from Gemini comparison response.`);
-            } else {
-                console.error(`[match]: Failed to find valid JSON in Gemini comparison response for user ${userId}. Response: ${aiTextResponse}`);
-                throw new Error('Failed to parse AI matching response as JSON.');
-            }
+            analysisResult = parseGeminiJson<AnalysisResult>(
+                aiTextResponse,
+                'Failed to parse AI matching response as JSON.'
+            );
+            console.log(`[match]: Successfully parsed JSON from Gemini comparison response.`);
         } catch (parseError: unknown) {
             if (parseError instanceof Error) {
                 console.error(`[match]: Error parsing Gemini comparison response for user ${userId}:`, parseError.message);
@@ -187,7 +167,7 @@ export const matchResumeToJob = async (req: CustomRequest, res: Response): Promi
         if (error instanceof Error) {
             console.error("[match]: Resume-Job matching error for user", req.user?.uid, ":", error.message);
             const err = error as { code?: string; status?: string; message: string };
-            if (err.message && err.message.includes('GOOGLE_API_KEY_INVALID')) {
+            if (isInvalidGeminiKeyError(error)) {
                 res.status(500).json({ message: 'Internal Server Error: Invalid Gemini API Key configured.' });
             } else if (err.code === 'permission-denied' || (err.status && err.status === 'PERMISSION_DENIED')) {
                 res.status(500).json({ message: 'Internal Server Error: Firebase/Google API permission issue.' });

@@ -21,7 +21,7 @@ interface ResumeAnalysisResult {
 import pdfParse from 'pdf-parse';
 import mammoth from 'mammoth';
 import { Resume } from '../models/resume.model';
-import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
+import { generateGeminiText, isInvalidGeminiKeyError, parseGeminiJson } from '../services/gemini.service';
 // Import initialized db from config
 import { db } from '../config/firebase.config';
 import admin from 'firebase-admin'; // Still needed for admin.firestore.FieldValue
@@ -31,11 +31,6 @@ interface CustomRequest extends Request {
 }
 
 // const db = admin.firestore(); // Removed: Use imported db
-
-// Initialize Google Generative AI 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
-// const model = genAI.getGenerativeModel({ model: "gemini-pro" }); // Old model
-const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash-latest" }); // Use current recommended model
 
 // Placeholder for uploadResume function
 export const uploadResume = async (req: CustomRequest, res: Response): Promise<void> => {
@@ -153,43 +148,23 @@ export const analyzeResume = async (req: CustomRequest, res: Response): Promise<
           JSON Response:
         `;
 
-        // --- Call Gemini API --- (Consider adding safety settings)
-        const generationConfig = {
-            temperature: 0.2, // Lower temperature for more deterministic/factual response
-            topK: 1,
-            topP: 1,
-            maxOutputTokens: 2048,
-        };
-        const safetySettings = [
-            { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-        ];
-
-        const result = await model.generateContent(
-            prompt
-            // Consider passing generationConfig and safetySettings if needed
-            // { generationConfig, safetySettings }
-        );
-        const response = await result.response;
-        const aiTextResponse = response.text();
+        // --- Call Gemini API ---
+        const aiTextResponse = await generateGeminiText(prompt, {
+            temperature: 0.2,
+            maxOutputTokens: 4096,
+            responseMimeType: 'application/json',
+        });
 
         console.log(`[analyze]: Received raw response from Gemini for resume ${resumeId}.`);
 
-        // --- Parse Gemini Response --- (Robust parsing needed)
+        // --- Parse Gemini Response ---
         let analysisResult: ResumeAnalysisResult = {};
         try {
-            // Attempt to parse the text response as JSON
-            // Find the start and end of the JSON block if necessary
-            const jsonMatch = aiTextResponse.match(/\{.*\}/s);
-            if (jsonMatch && jsonMatch[0]) {
-                analysisResult = JSON.parse(jsonMatch[0]);
-                console.log(`[analyze]: Successfully parsed JSON from Gemini response for resume ${resumeId}.`);
-            } else {
-                console.error(`[analyze]: Failed to find valid JSON in Gemini response for resume ${resumeId}. Response: ${aiTextResponse}`);
-                throw new Error('Failed to parse AI analysis response as JSON.');
-            }
+            analysisResult = parseGeminiJson<ResumeAnalysisResult>(
+                aiTextResponse,
+                'Failed to parse AI analysis response as JSON.'
+            );
+            console.log(`[analyze]: Successfully parsed JSON from Gemini response for resume ${resumeId}.`);
 
             // TODO: Add validation for the structure of analysisResult (ensure required keys exist)
 
@@ -219,7 +194,7 @@ export const analyzeResume = async (req: CustomRequest, res: Response): Promise<
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error(`[analyze]: Error during resume analysis for resume ${req.params.resumeId}:`, error.message);
-            if ((error as ApiError).message.includes('GOOGLE_API_KEY_INVALID')) {
+            if (isInvalidGeminiKeyError(error)) {
                 res.status(500).json({ message: 'Internal Server Error: Invalid Gemini API Key configured.' });
             } else if ((error as ApiError).code === 'permission-denied' || (error as ApiError).status === 'PERMISSION_DENIED') {
                 res.status(500).json({ message: 'Internal Server Error: Firebase permission issue.' });
