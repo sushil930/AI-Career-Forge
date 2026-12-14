@@ -49,6 +49,7 @@ app.use(cors({
         callback(new Error(`Origin ${origin} not allowed by CORS`));
     },
     credentials: true, // Optional: If you need to send cookies or authorization headers
+    exposedHeaders: ['RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'Retry-After'],
 }));
 app.use(express.json()); // Parse JSON request bodies
 app.use(express.urlencoded({ extended: true })); // Parse URL-encoded request bodies

@@ -22,6 +22,7 @@ import pdfParse from 'pdf-parse';
 import mammoth from 'mammoth';
 import { Resume } from '../models/resume.model';
 import { generateGeminiText, isInvalidGeminiKeyError, parseGeminiJson } from '../services/gemini.service';
+import { getResumeAnalyzeRateStatus } from '../middleware/rateLimit.middleware';
 // Import initialized db from config
 import { db } from '../config/firebase.config';
 import admin from 'firebase-admin'; // Still needed for admin.firestore.FieldValue
@@ -189,7 +190,12 @@ export const analyzeResume = async (req: CustomRequest, res: Response): Promise<
         await resumeRef.update(analysisUpdateData);
         console.log(`[analyze]: Analysis results updated in Firestore for resume: ${resumeId}`);
 
-        res.status(200).json({ message: 'Resume analyzed successfully', analysis: analysisUpdateData.analysis });
+        const rateLimit = await getResumeAnalyzeRateStatus(req);
+        res.status(200).json({
+            message: 'Resume analyzed successfully',
+            analysis: analysisUpdateData.analysis,
+            rateLimit,
+        });
 
     } catch (error: unknown) {
         if (error instanceof Error) {
@@ -254,4 +260,15 @@ export const getUploadedResumes = async (req: CustomRequest, res: Response): Pro
     }
 };
 
-// TODO: Add other resume controller functions later (getResumeById, getAllResumes) 
+/**
+ * Returns the caller's remaining resume analysis quota for the current rate-limit window.
+ */
+export const getAnalyzeLimitStatus = async (req: CustomRequest, res: Response): Promise<void> => {
+    try {
+        const status = await getResumeAnalyzeRateStatus(req);
+        res.status(200).json(status);
+    } catch (error: unknown) {
+        console.error('[analyze-limit]: Error fetching rate limit status:', error);
+        res.status(500).json({ message: 'Failed to check analysis limit' });
+    }
+};

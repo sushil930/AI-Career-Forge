@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResumeScoreCard } from "@/components/ResumeScoreCard";
@@ -15,6 +15,7 @@ import {
   BarChart4,
   Lightbulb,
   Check,
+  Clock,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import apiClient from "@/lib/api";
@@ -33,9 +34,16 @@ interface ResumeAnalysis {
   analysisTimestamp?: string | number | { _seconds?: number };
 }
 
+interface RateLimitState {
+  limit: number;
+  remaining: number;
+  resetSeconds: number | null;
+}
+
 interface AnalyzeApiResponse {
   message: string;
   analysis: ResumeAnalysis;
+  rateLimit?: RateLimitState;
 }
 
 const getAxiosErrorMessage = (error: unknown, fallback: string): string => {
@@ -45,14 +53,81 @@ const getAxiosErrorMessage = (error: unknown, fallback: string): string => {
   return fallback;
 };
 
+const parseRateLimitHeaders = (
+  headers?: Record<string, unknown>
+): RateLimitState | null => {
+  if (!headers) return null;
+  const rawLimit = headers["ratelimit-limit"];
+  const rawRemaining = headers["ratelimit-remaining"];
+  const rawReset = headers["ratelimit-reset"];
+
+  const limit = Number(rawLimit);
+  const remaining = Number(rawRemaining);
+  if (!Number.isFinite(limit) || !Number.isFinite(remaining)) return null;
+
+  const resetVal = Number(rawReset);
+  return {
+    limit,
+    remaining: Math.max(0, remaining),
+    resetSeconds: Number.isFinite(resetVal) && resetVal > 0 ? resetVal : null,
+  };
+};
+
+const formatCountdown = (seconds: number): string => {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+};
+
 const AnalyzeResume = () => {
   const [file, setFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [uploadedResumeId, setUploadedResumeId] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<ResumeAnalysis | null>(null);
   const [isDragActive, setIsDragActive] = useState(false);
+  const [rateLimit, setRateLimit] = useState<RateLimitState | null>(null);
 
   const navigate = useNavigate();
+
+  const fetchAnalyzeLimit = useCallback(async () => {
+    try {
+      const response = await apiClient.get<RateLimitState>("/api/resumes/analyze-limit");
+      if (
+        response.data &&
+        typeof response.data.limit === "number" &&
+        typeof response.data.remaining === "number"
+      ) {
+        setRateLimit({
+          limit: response.data.limit,
+          remaining: Math.max(0, response.data.remaining),
+          resetSeconds: response.data.resetSeconds ?? null,
+        });
+      }
+    } catch (error) {
+      console.error("Failed to fetch analysis limit status:", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAnalyzeLimit();
+  }, [fetchAnalyzeLimit]);
+
+  useEffect(() => {
+    if (!rateLimit?.resetSeconds || rateLimit.resetSeconds <= 0) return;
+
+    const timer = setInterval(() => {
+      setRateLimit((prev) => {
+        if (!prev || prev.resetSeconds === null) return prev;
+        if (prev.resetSeconds <= 1) {
+          void fetchAnalyzeLimit();
+          return { ...prev, resetSeconds: 0 };
+        }
+        return { ...prev, resetSeconds: prev.resetSeconds - 1 };
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [rateLimit?.resetSeconds, fetchAnalyzeLimit]);
 
   const isSupportedFile = (candidate: File) =>
     candidate.type === "application/pdf" ||
@@ -150,6 +225,17 @@ const AnalyzeResume = () => {
         `/api/resumes/${uploadedResumeId}/analyze`
       );
 
+      const headerLimit = parseRateLimitHeaders(
+        response.headers as Record<string, unknown>
+      );
+      if (response.data?.rateLimit) {
+        setRateLimit(response.data.rateLimit);
+      } else if (headerLimit) {
+        setRateLimit(headerLimit);
+      } else {
+        void fetchAnalyzeLimit();
+      }
+
       if (response.status === 200 && response.data?.analysis) {
         setAnalysisResult(response.data.analysis);
         toast.success(response.data.message || "Resume analysis complete");
@@ -158,6 +244,14 @@ const AnalyzeResume = () => {
       }
     } catch (error: unknown) {
       console.error("Analysis Error:", error);
+      const errHeaders = (error as { response?: { headers?: Record<string, unknown> } })
+        ?.response?.headers;
+      const headerLimit = parseRateLimitHeaders(errHeaders);
+      if (headerLimit) {
+        setRateLimit(headerLimit);
+      } else {
+        void fetchAnalyzeLimit();
+      }
       toast.error(getAxiosErrorMessage(error, "Failed to analyze resume. Please try again."));
     } finally {
       setIsLoading(false);
@@ -177,6 +271,15 @@ const AnalyzeResume = () => {
   };
 
   const currentStep = analysisResult ? 3 : uploadedResumeId ? 2 : 1;
+  const isRateLimitExhausted = rateLimit !== null && rateLimit.remaining <= 0;
+  const limitDotClass =
+    rateLimit === null
+      ? "bg-graphite-muted"
+      : rateLimit.remaining === 0
+      ? "bg-red-600"
+      : rateLimit.remaining <= 3
+      ? "bg-amber-600"
+      : "bg-emerald-600";
 
   return (
     <div className="bg-graphite-bg min-h-screen">
@@ -192,25 +295,50 @@ const AnalyzeResume = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-4 font-mono text-xs tabular-figure">
-              {[
-                { num: 1, label: "01 Upload" },
-                { num: 2, label: "02 Analyze" },
-                { num: 3, label: "03 Results" },
-              ].map((step) => (
-                <span
-                  key={step.num}
-                  className={
-                    currentStep === step.num
-                      ? "text-cobalt-ink font-medium border-b border-cobalt pb-0.5"
-                      : currentStep > step.num
-                      ? "text-graphite-secondary"
-                      : "text-graphite-muted"
-                  }
+            <div className="flex flex-col sm:items-end gap-2.5">
+              {rateLimit && (
+                <div
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-black/[0.08] bg-white font-mono text-xs text-graphite-secondary tabular-figure"
+                  aria-live="polite"
                 >
-                  {step.label}
-                </span>
-              ))}
+                  <span className={`h-1.5 w-1.5 rounded-full ${limitDotClass}`} aria-hidden="true" />
+                  <span>
+                    Analyses left:{" "}
+                    <strong className="font-medium text-graphite-ink">
+                      {rateLimit.remaining} / {rateLimit.limit}
+                    </strong>
+                  </span>
+                  {rateLimit.resetSeconds !== null &&
+                    rateLimit.resetSeconds > 0 &&
+                    rateLimit.remaining < rateLimit.limit && (
+                      <span className="inline-flex items-center gap-1 text-graphite-muted border-l border-black/[0.08] pl-2">
+                        <Clock size={12} strokeWidth={1.5} />
+                        <span>{formatCountdown(rateLimit.resetSeconds)}</span>
+                      </span>
+                    )}
+                </div>
+              )}
+
+              <div className="flex items-center gap-4 font-mono text-xs tabular-figure">
+                {[
+                  { num: 1, label: "01 Upload" },
+                  { num: 2, label: "02 Analyze" },
+                  { num: 3, label: "03 Results" },
+                ].map((step) => (
+                  <span
+                    key={step.num}
+                    className={
+                      currentStep === step.num
+                        ? "text-cobalt-ink font-medium border-b border-cobalt pb-0.5"
+                        : currentStep > step.num
+                        ? "text-graphite-secondary"
+                        : "text-graphite-muted"
+                    }
+                  >
+                    {step.label}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -333,12 +461,20 @@ const AnalyzeResume = () => {
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <p className="text-sm text-graphite-secondary">
-                    Generate category scores, strengths, and concrete improvement notes.
-                  </p>
+                  <div className="space-y-1">
+                    <p className="text-sm text-graphite-secondary">
+                      Generate category scores, strengths, and concrete improvement notes.
+                    </p>
+                    {isRateLimitExhausted && (
+                      <p className="text-xs font-mono text-red-600 tabular-figure">
+                        Analysis limit reached (0 / {rateLimit?.limit} remaining)
+                        {rateLimit?.resetSeconds ? ` — resets in ${formatCountdown(rateLimit.resetSeconds)}` : ""}
+                      </p>
+                    )}
+                  </div>
                   <Button
                     onClick={handleAnalysisTrigger}
-                    disabled={isLoading}
+                    disabled={isLoading || isRateLimitExhausted}
                     className="w-full sm:w-auto h-10 px-6 shrink-0"
                   >
                     {isLoading ? (

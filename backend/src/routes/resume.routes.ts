@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authenticateToken, optionalAuthenticateToken } from '../middleware/auth.middleware';
 import { resumeAnalyzeLimiter, resumeReadLimiter, resumeUploadLimiter } from '../middleware/rateLimit.middleware';
 // Import controller and multer config
-import { uploadResume, analyzeResume, getUploadedResumes } from '../controllers/resume.controller';
+import { uploadResume, analyzeResume, getUploadedResumes, getAnalyzeLimitStatus } from '../controllers/resume.controller';
 import upload from '../config/multer.config'; // Import the configured multer instance
 
 const router = Router();
@@ -13,6 +13,13 @@ router.get(
     authenticateToken,
     resumeReadLimiter,
     getUploadedResumes
+);
+
+// GET /api/resumes/analyze-limit - Read remaining analysis quota without consuming it
+router.get(
+    '/analyze-limit',
+    resumeReadLimiter,
+    getAnalyzeLimitStatus
 );
 
 // POST /api/resumes/upload - Upload and parse a resume (rate-limited; attaches user when signed in)
