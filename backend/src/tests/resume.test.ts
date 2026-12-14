@@ -31,14 +31,19 @@ jest.mock('firebase-admin', () => {
 
 // Mock middleware/auth.middleware
 // This replaces the actual authenticateToken function for all tests in this file
-jest.mock('../middleware/auth.middleware', () => ({
-    authenticateToken: jest.fn((req, res, next) => {
+jest.mock('../middleware/auth.middleware', () => {
+    const mockAuth = jest.fn((req, res, next) => {
         // Simulate successful authentication by default
         // Attach a mock user object to the request
         req.user = { uid: 'test-user-id-456', email: 'authed@example.com' };
         next(); // Call next middleware/handler
-    })
-}));
+    });
+    return {
+        authenticateToken: mockAuth,
+        optionalAuthenticateToken: mockAuth,
+        requireAuth: mockAuth,
+    };
+});
 
 // Mock pdf-parse
 const mockPdfParse = jest.fn();

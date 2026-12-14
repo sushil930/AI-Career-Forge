@@ -1,14 +1,8 @@
 import axios from 'axios';
 
-// Retrieve the API base URL from environment variables
-// Vite exposes env variables prefixed with VITE_ on import.meta.env
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-
-if (!API_BASE_URL) {
-  console.error("Error: VITE_API_BASE_URL environment variable is not set.");
-  // You might want to throw an error here or provide a default
-  // depending on how critical this is for your app to function.
-}
+// Retrieve the API base URL from environment variables.
+// When deployed together on Vercel Services, leave VITE_API_BASE_URL unset to use same-origin /api routes.
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
 // Create an Axios instance with default configuration
 const apiClient = axios.create({

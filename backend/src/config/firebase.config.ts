@@ -9,21 +9,40 @@ dotenv.config();
 let db: admin.firestore.Firestore;
 let auth: admin.auth.Auth;
 
-try {
-    console.log('[firebase-config]: Attempting Firebase Admin SDK initialization...');
-    const serviceAccountPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-    if (!serviceAccountPath) {
-        throw new Error('GOOGLE_APPLICATION_CREDENTIALS environment variable is not set.');
+const loadServiceAccountCredential = (): admin.credential.Credential => {
+    const inlineJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+    if (inlineJson) {
+        return admin.credential.cert(JSON.parse(inlineJson));
     }
 
-    // Resolve absolute path in case relative path is provided
-    const resolvedPath = path.resolve(serviceAccountPath);
+    const base64Json = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64?.trim();
+    if (base64Json) {
+        const decoded = Buffer.from(base64Json, 'base64').toString('utf8');
+        return admin.credential.cert(JSON.parse(decoded));
+    }
+
+    const serviceAccountValue = process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim();
+    if (!serviceAccountValue) {
+        throw new Error(
+            'Firebase credentials missing: set GOOGLE_APPLICATION_CREDENTIALS, FIREBASE_SERVICE_ACCOUNT_JSON, or FIREBASE_SERVICE_ACCOUNT_BASE64.'
+        );
+    }
+
+    if (serviceAccountValue.startsWith('{')) {
+        return admin.credential.cert(JSON.parse(serviceAccountValue));
+    }
+
+    const resolvedPath = path.resolve(serviceAccountValue);
+    return admin.credential.cert(resolvedPath);
+};
+
+try {
+    console.log('[firebase-config]: Attempting Firebase Admin SDK initialization...');
+    const credential = loadServiceAccountCredential();
 
     // Check if already initialized (useful for hot-reloading environments)
     if (admin.apps.length === 0) {
-        admin.initializeApp({
-            credential: admin.credential.cert(resolvedPath)
-        });
+        admin.initializeApp({ credential });
         console.log('[firebase-config]: Firebase Admin SDK initialized successfully.');
     } else {
         console.log('[firebase-config]: Firebase Admin SDK already initialized.');

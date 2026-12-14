@@ -351,12 +351,9 @@ const ResumeBuilder = () => {
       toast.error("Please generate a resume first.");
       return;
     }
-    if (!apiClient.defaults.baseURL) {
-      toast.error("API client base URL is not configured.");
-      return;
-    }
 
-    const downloadUrl = `${apiClient.defaults.baseURL}/api/builder/download/${generatedResumeId}`;
+    const baseUrl = (apiClient.defaults.baseURL || "").replace(/\/+$/, "");
+    const downloadUrl = `${baseUrl}/api/builder/download/${generatedResumeId}`;
     toast.info("Starting PDF download");
     window.open(downloadUrl, "_blank");
   };
