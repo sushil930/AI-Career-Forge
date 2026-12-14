@@ -2,15 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
+import { HeroProductStage } from "@/components/HeroProductStage";
 import { SignInPromptModal } from "@/components/SignInPromptModal";
-import { ArrowRight, Check, FileText, Minus } from "lucide-react";
-
-const SAMPLE_DIMENSIONS = [
-  { label: "Formatting", score: 92 },
-  { label: "Content", score: 86 },
-  { label: "Keywords", score: 81 },
-  { label: "Impact", score: 89 },
-];
+import { ArrowRight, Check } from "lucide-react";
 
 const WORKFLOW_STEPS = [
   {
@@ -86,18 +80,36 @@ const Home = () => {
   return (
     <div className="flex flex-col min-h-screen bg-paper-bg text-paper-ink">
       {/* Hero */}
-      <section className="pt-12 pb-16 md:pt-20 md:pb-24 border-b border-black/[0.08]">
-        <div className="container mx-auto px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* Left Copy */}
-            <div className="lg:col-span-5 space-y-6">
+      <section className="relative overflow-hidden bg-paper-bg border-b border-black/[0.08] pt-12 md:pt-16 pb-0 md:pb-14">
+        {/* Editorial Studio Scene Backdrop */}
+        <div
+          className="pointer-events-none select-none absolute inset-x-0 top-0 h-[540px] sm:h-[600px] lg:h-[680px]"
+          aria-hidden="true"
+        >
+          <img
+            src="/images/hero-editorial-scene.webp"
+            alt=""
+            className="h-full w-full object-cover object-[78%_30%] lg:object-right-top opacity-40 sm:opacity-65 lg:opacity-95"
+          />
+          {/* Left-edge readable canvas veil */}
+          <div className="absolute inset-y-0 left-0 w-full lg:w-[68%] bg-gradient-to-r from-paper-bg via-paper-bg/85 to-transparent" />
+          {/* Top-edge navbar transition */}
+          <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-paper-bg/70 to-transparent" />
+          {/* Bottom-edge seamless fade into page ground behind product stage */}
+          <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-paper-bg via-paper-bg/85 to-transparent" />
+        </div>
+
+        <div className="relative z-10 container mx-auto px-6">
+          <div className="max-w-5xl mx-auto">
+            {/* Editorial Copy Block */}
+            <div className="max-w-[38rem] space-y-6">
               <div className="inline-flex items-center gap-2 border-b border-black/15 pb-1.5 font-mono text-xs text-paper-secondary">
                 <span className="h-1.5 w-1.5 rounded-full bg-cobalt" aria-hidden="true" />
                 <span>Resume audit &amp; role alignment</span>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-medium tracking-[-0.03em] leading-[1.06] text-paper-ink">
-                Targeted resumes, scored against the role
+              <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-medium tracking-[-0.03em] leading-[1.06] text-paper-ink">
+                Career documents built for how hiring teams actually read
               </h1>
 
               <p className="text-base sm:text-lg text-paper-secondary leading-relaxed max-w-[34rem]">
@@ -125,7 +137,7 @@ const Home = () => {
               </div>
 
               {/* Grounded Spec Strip */}
-              <div className="grid grid-cols-3 gap-4 pt-6 border-t border-black/[0.08]">
+              <div className="grid grid-cols-3 gap-4 sm:gap-6 max-w-lg pt-6 border-t border-black/[0.08]">
                 <div>
                   <div className="font-mono text-sm font-medium text-paper-ink tabular-figure">
                     PDF &amp; DOCX
@@ -147,157 +159,9 @@ const Home = () => {
               </div>
             </div>
 
-            {/* Right Visual: Coded Resume + Scorecard Preview */}
-            <div className="lg:col-span-7">
-              <div className="rounded-2xl border border-black/[0.1] bg-paper-card shadow-[0_8px_24px_rgba(31,27,22,0.06)] overflow-hidden">
-                {/* Preview Window Header */}
-                <div className="px-5 py-3.5 bg-paper-raised/60 border-b border-black/[0.08] flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <FileText size={16} strokeWidth={1.5} className="text-paper-secondary shrink-0" />
-                    <span className="text-sm font-medium text-paper-ink truncate">
-                      Elena_Rostova_Resume.pdf
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 font-mono text-xs text-paper-secondary shrink-0 tabular-figure">
-                    <span>Overall</span>
-                    <span className="px-2 py-0.5 rounded bg-paper-card border border-black/10 text-cobalt-ink font-medium">
-                      87 / 100
-                    </span>
-                  </div>
-                </div>
-
-                {/* Two-pane Product Moment */}
-                <div className="grid grid-cols-1 md:grid-cols-12">
-                  {/* Left: Typeset Resume Sample */}
-                  <div className="md:col-span-7 p-6 border-b md:border-b-0 md:border-r border-black/[0.08] bg-white">
-                    <div className="border-b border-black/[0.08] pb-3 mb-4">
-                      <div className="text-base font-medium text-graphite-ink">
-                        Elena Rostova
-                      </div>
-                      <div className="text-xs text-graphite-muted font-mono mt-0.5">
-                        Senior Frontend Engineer · Seattle, WA
-                      </div>
-                    </div>
-
-                    <div className="space-y-4">
-                      <div>
-                        <div className="text-xs font-medium text-graphite-secondary mb-1.5">
-                          Experience
-                        </div>
-                        <div className="text-xs font-medium text-graphite-ink">
-                          Northstar Systems — Staff UI Engineer
-                        </div>
-                        <div className="font-mono text-[11px] text-graphite-muted mb-2 tabular-figure">
-                          2022 – Present
-                        </div>
-                        <ul className="space-y-1.5 text-xs text-graphite-secondary leading-relaxed">
-                          <li className="flex items-start gap-2">
-                            <span className="text-cobalt-ink mt-1">•</span>
-                            <span>
-                              Migrated design system to{" "}
-                              <mark className="bg-cobalt-subtle text-cobalt-ink px-1 rounded">
-                                TypeScript
-                              </mark>{" "}
-                              and{" "}
-                              <mark className="bg-cobalt-subtle text-cobalt-ink px-1 rounded">
-                                React
-                              </mark>
-                              , cutting bundle size by 28%
-                            </span>
-                          </li>
-                          <li className="flex items-start gap-2">
-                            <span className="text-cobalt-ink mt-1">•</span>
-                            <span>
-                              Automated visual regression checks in{" "}
-                              <mark className="bg-cobalt-subtle text-cobalt-ink px-1 rounded">
-                                CI/CD
-                              </mark>{" "}
-                              across 42 shared components
-                            </span>
-                          </li>
-                        </ul>
-                      </div>
-
-                      <div className="pt-3 border-t border-black/[0.06]">
-                        <div className="text-xs font-medium text-graphite-secondary mb-1.5">
-                          Core skills
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
-                          <span className="px-2 py-0.5 rounded bg-graphite-raised text-graphite-ink">
-                            TypeScript
-                          </span>
-                          <span className="px-2 py-0.5 rounded bg-graphite-raised text-graphite-ink">
-                            React 18
-                          </span>
-                          <span className="px-2 py-0.5 rounded bg-graphite-raised text-graphite-ink">
-                            GraphQL
-                          </span>
-                          <span className="px-2 py-0.5 rounded bg-graphite-raised text-graphite-ink">
-                            Accessibility
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right: Editor's Scorecard */}
-                  <div className="md:col-span-5 p-6 bg-paper-card flex flex-col justify-between gap-5">
-                    <div>
-                      <div className="flex items-baseline justify-between border-b border-black/[0.08] pb-2 mb-3">
-                        <span className="text-xs font-medium text-paper-ink">
-                          Scorecard
-                        </span>
-                        <span className="font-mono text-xs text-paper-muted tabular-figure">
-                          4 categories
-                        </span>
-                      </div>
-
-                      <div className="space-y-3">
-                        {SAMPLE_DIMENSIONS.map((dim, idx) => (
-                          <div key={dim.label}>
-                            <div className="flex justify-between text-xs mb-1">
-                              <span className="text-paper-secondary">{dim.label}</span>
-                              <span className="font-mono font-medium text-paper-ink tabular-figure">
-                                {dim.score}
-                              </span>
-                            </div>
-                            <div className="h-1.5 w-full rounded-full bg-paper-raised overflow-hidden">
-                              <div
-                                className={`h-full rounded-full ${
-                                  idx === 0 ? "bg-cobalt" : "bg-paper-ink/75"
-                                }`}
-                                style={{ width: `${dim.score}%` }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="pt-4 border-t border-black/[0.08] space-y-2.5">
-                      <div className="text-xs font-medium text-paper-ink">
-                        Role keyword check
-                      </div>
-                      <div className="space-y-1.5 text-xs">
-                        <div className="flex items-center justify-between text-paper-secondary">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Check size={14} strokeWidth={1.5} className="text-emerald-700" />
-                            <span>TypeScript, React, CI/CD</span>
-                          </span>
-                          <span className="font-mono text-[11px] text-emerald-700">Matched</span>
-                        </div>
-                        <div className="flex items-center justify-between text-paper-secondary">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Minus size={14} strokeWidth={1.5} className="text-amber-700" />
-                            <span>Playwright, Web Vitals</span>
-                          </span>
-                          <span className="font-mono text-[11px] text-amber-700">Missing</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            {/* Interactive Product Stage */}
+            <div className="mt-10 -mb-px md:mb-0 md:mt-14">
+              <HeroProductStage />
             </div>
           </div>
         </div>
