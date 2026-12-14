@@ -1,8 +1,6 @@
-
-import { useLocation } from "react-router-dom";
+import { useLocation, Link } from "react-router-dom";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Link } from "react-router-dom";
 
 const NotFound = () => {
   const location = useLocation();
@@ -15,17 +13,22 @@ const NotFound = () => {
   }, [location.pathname]);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 px-4">
-      <div className="text-center max-w-md">
-        <h1 className="text-6xl sm:text-7xl md:text-9xl font-bold text-theme-blue mb-2 sm:mb-4">404</h1>
-        <p className="text-xl sm:text-2xl text-gray-700 mb-4 sm:mb-6">Oops! This page is missing from our resume.</p>
-        <p className="text-sm sm:text-base text-gray-500 mb-6 sm:mb-8">
-          The page you are looking for might have been removed, had its name changed, 
-          or is temporarily unavailable.
+    <div className="min-h-screen flex flex-col items-center justify-center bg-paper-bg px-4">
+      <div className="max-w-md w-full bg-paper-card border border-black/[0.08] rounded-xl p-8 space-y-4">
+        <div className="font-mono text-xs text-cobalt-ink tabular-figure border-b border-black/[0.08] pb-2">
+          Error 404
+        </div>
+        <h1 className="text-2xl font-medium tracking-tight text-paper-ink">
+          Page not found
+        </h1>
+        <p className="text-sm text-paper-secondary leading-relaxed">
+          The page you requested could not be found or has been moved.
         </p>
-        <Button asChild size="default" className="sm:h-11 sm:text-base">
-          <Link to="/">Return to Homepage</Link>
-        </Button>
+        <div className="pt-2">
+          <Button asChild>
+            <Link to="/">Return home</Link>
+          </Button>
+        </div>
       </div>
     </div>
   );

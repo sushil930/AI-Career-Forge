@@ -1,58 +1,54 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  CardFooter,
+} from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { 
-  CircleDashed, 
-  Copy, 
-  Download, 
-  FileText, 
-  Sparkles, 
-  Send, 
-  CheckCircle2, 
-  Edit3, 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  CircleDashed,
+  Copy,
+  Download,
+  FileText,
+  CheckCircle2,
+  Edit3,
   ArrowRight,
   User,
   Briefcase,
   FileEdit,
-  Wand2,
-  AlertTriangle
+  AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { motion } from "framer-motion";
-import { Loader } from "@/components/ui/loader";
-import { Badge } from "@/components/ui/badge";
 import apiClient from "@/lib/api";
 
-// Animation variants
-const fadeIn = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.6 } }
-};
+interface UploadedResumeOption {
+  id: string;
+  originalFilename?: string;
+  title?: string;
+}
 
-const staggerContainer = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1
-    }
-  }
-};
-
-// Template options for cover letters
 const templates = [
-  { id: "professional", name: "Professional", description: "Formal and traditional style" },
-  { id: "modern", name: "Modern", description: "Contemporary and bold approach" },
-  { id: "creative", name: "Creative", description: "Unique and attention-grabbing" }
+  { id: "professional", name: "Professional", description: "Formal, structured business tone" },
+  { id: "modern", name: "Modern", description: "Direct, concise, outcome-focused" },
+  { id: "creative", name: "Creative", description: "Conversational and story-driven" },
 ];
 
 export default function CoverLetterGenerator() {
-  const [resumes, setResumes] = useState([]);
+  const [resumes, setResumes] = useState<UploadedResumeOption[]>([]);
   const [selectedResume, setSelectedResume] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [companyName, setCompanyName] = useState("");
@@ -63,17 +59,15 @@ export default function CoverLetterGenerator() {
   const [activeTab, setActiveTab] = useState("create");
   const [editorMode, setEditorMode] = useState(false);
   const [generationProgress, setGenerationProgress] = useState(0);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
-  // Fetch user's resumes on component mount
   useEffect(() => {
     const fetchResumes = async () => {
       try {
-        const response = await apiClient.get('/api/resumes');
+        const response = await apiClient.get("/api/resumes");
         if (response.data && Array.isArray(response.data.resumes)) {
           setResumes(response.data.resumes);
         } else {
-          console.warn('Unexpected format for resumes:', response.data);
           setResumes([]);
         }
       } catch (err) {
@@ -86,21 +80,13 @@ export default function CoverLetterGenerator() {
     fetchResumes();
   }, []);
 
-  // Simulated generation progress
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    
+    let interval: ReturnType<typeof setInterval>;
+
     if (isGenerating) {
       interval = setInterval(() => {
-        setGenerationProgress(prev => {
-          const newProgress = prev + 5;
-          if (newProgress >= 100) {
-            clearInterval(interval);
-            return 100;
-          }
-          return newProgress;
-        });
-      }, 100);
+        setGenerationProgress((prev) => (prev >= 95 ? 95 : prev + 5));
+      }, 150);
     } else {
       setGenerationProgress(0);
     }
@@ -108,14 +94,12 @@ export default function CoverLetterGenerator() {
     return () => clearInterval(interval);
   }, [isGenerating]);
 
-  // Reset when changing tabs
   useEffect(() => {
     if (activeTab === "view" && !coverLetter) {
       setActiveTab("create");
     }
   }, [activeTab, coverLetter]);
 
-  // Function to generate cover letter using API
   const handleGenerate = async () => {
     if (!selectedResume || !jobDescription) {
       toast.error("Please select a resume and enter a job description");
@@ -125,343 +109,310 @@ export default function CoverLetterGenerator() {
     setIsGenerating(true);
     setActiveTab("create");
     setError(null);
-    setGenerationProgress(10); // Start progress indicator
-    
+    setGenerationProgress(10);
+
     try {
-      // Prepare the request payload
       const payload = {
         selectedResume,
         jobDescription,
         companyName,
         roleName,
-        selectedTemplate
+        selectedTemplate,
       };
-      
-      // Call the backend API
-      const response = await apiClient.post('/api/cover-letter/generate', payload);
-      
+
+      const response = await apiClient.post("/api/cover-letter/generate", payload);
+
       if (response.data && response.data.generatedCoverLetter) {
         setCoverLetter(response.data.generatedCoverLetter);
         setActiveTab("view");
-        toast.success("Cover letter generated successfully!");
+        toast.success("Cover letter generated");
       } else {
         throw new Error("Unexpected API response format");
       }
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Error generating cover letter:", err);
-      const errorMessage = err.response?.data?.message || err.message || "Failed to generate cover letter";
+      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
+      const errorMessage =
+        apiErr.response?.data?.message || apiErr.message || "Failed to generate cover letter";
       setError(errorMessage);
       toast.error(errorMessage);
     } finally {
       setIsGenerating(false);
-      setGenerationProgress(0); // Reset progress
+      setGenerationProgress(0);
     }
   };
 
   const handleCopy = () => {
     navigator.clipboard.writeText(coverLetter);
-    toast.success("Cover letter copied to clipboard!");
+    toast.success("Cover letter copied to clipboard");
   };
 
   const handleDownload = () => {
     const element = document.createElement("a");
     const file = new Blob([coverLetter], { type: "text/plain" });
     element.href = URL.createObjectURL(file);
-    element.download = `cover-letter-${companyName || 'company'}-${roleName || 'role'}.txt`;
+    element.download = `cover-letter-${companyName || "company"}-${roleName || "role"}.txt`;
     document.body.appendChild(element);
     element.click();
     document.body.removeChild(element);
-    toast.success("Cover letter downloaded!");
+    toast.success("Cover letter downloaded");
   };
 
   return (
-    <motion.div 
-      className="space-y-8"
-      initial="hidden"
-      animate="visible"
-      variants={staggerContainer}
-    >
-      <motion.div variants={fadeIn}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-          <div>
-            <h2 className="text-3xl font-bold mb-2 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">Cover Letter Generator</h2>
-            <p className="text-muted-foreground">Create customized cover letters for your job applications with AI assistance</p>
-          </div>
-          
-          <Badge variant="outline" className="px-3 py-1 text-sm font-medium border-blue-200 bg-blue-50 text-blue-700 self-start md:self-center">
-            <Sparkles className="h-3.5 w-3.5 mr-1 text-blue-500" />
-            AI Powered
-          </Badge>
-        </div>
-      </motion.div>
+    <div className="space-y-6">
+      <div className="pb-4 border-b border-black/[0.08]">
+        <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-graphite-ink">
+          Cover letter generator
+        </h1>
+        <p className="text-sm text-graphite-secondary mt-1">
+          Draft a role-specific cover letter from an uploaded resume and job description
+        </p>
+      </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2 mb-8">
-          <TabsTrigger value="create" className="data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700">
-            <FileEdit className="h-4 w-4 mr-2" />
-            Create Letter
+        <TabsList className="grid w-full max-w-md grid-cols-2 mb-6">
+          <TabsTrigger value="create" className="gap-2">
+            <FileEdit size={15} strokeWidth={1.5} />
+            <span>Create letter</span>
           </TabsTrigger>
-          <TabsTrigger value="view" disabled={!coverLetter} className="data-[state=active]:bg-green-50 data-[state=active]:text-green-700">
-            <FileText className="h-4 w-4 mr-2" />
-            View & Edit
+          <TabsTrigger value="view" disabled={!coverLetter} className="gap-2">
+            <FileText size={15} strokeWidth={1.5} />
+            <span>View &amp; edit</span>
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="create">
-          <motion.div 
-            className="grid grid-cols-1 lg:grid-cols-2 gap-8"
-            variants={fadeIn}
-          >
-            <Card className="border-gray-200 shadow-md hover:shadow-lg transition-shadow">
-              <CardHeader className="bg-gradient-to-r from-slate-50 to-blue-50 border-b">
-                <CardTitle className="flex items-center text-gray-800">
-                  <User className="h-5 w-5 mr-2 text-blue-500" />
-                  Your Information
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader className="border-b border-black/[0.08]">
+                <CardTitle className="flex items-center gap-2 text-base font-medium">
+                  <User size={16} strokeWidth={1.5} className="text-graphite-secondary" />
+                  <span>Application details</span>
                 </CardTitle>
-                <CardDescription className="text-gray-600">
-                  Select your resume and provide details about the job
+                <CardDescription>
+                  Select an uploaded resume and paste the target role
                 </CardDescription>
               </CardHeader>
-              <CardContent className="pt-6">
-                <div className="space-y-6">
-                  <div className="space-y-2">
-                    <Label htmlFor="resume" className="text-gray-700">Select Resume</Label>
-                    <Select value={selectedResume} onValueChange={setSelectedResume}>
-                      <SelectTrigger id="resume" className="border-gray-300 focus:border-blue-400">
-                        <SelectValue placeholder="Select a resume" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {resumes.length > 0 ? (
-                          resumes.map(resume => (
-                            <SelectItem key={resume.id} value={resume.id}>
-                              {resume.originalFilename || resume.title || `Resume ${resume.id.substring(0, 6)}`}
-                            </SelectItem>
-                          ))
-                        ) : (
-                          <SelectItem value="no-resumes" disabled>
-                            No resumes available
+              <CardContent className="pt-6 space-y-5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="resume">Select resume</Label>
+                  <Select value={selectedResume} onValueChange={setSelectedResume}>
+                    <SelectTrigger id="resume">
+                      <SelectValue placeholder="Select a resume" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {resumes.length > 0 ? (
+                        resumes.map((resume) => (
+                          <SelectItem key={resume.id} value={resume.id}>
+                            {resume.originalFilename || resume.title || `Resume ${resume.id.substring(0, 6)}`}
                           </SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                        ))
+                      ) : (
+                        <SelectItem value="no-resumes" disabled>
+                          No resumes available
+                        </SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="company-name" className="text-gray-700">Company Name</Label>
-                      <Input 
-                        id="company-name"
-                        value={companyName}
-                        onChange={(e) => setCompanyName(e.target.value)}
-                        placeholder="e.g., Acme Corp"
-                        className="border-gray-300 focus:border-blue-400"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="role-name" className="text-gray-700">Position/Role</Label>
-                      <Input 
-                        id="role-name"
-                        value={roleName}
-                        onChange={(e) => setRoleName(e.target.value)}
-                        placeholder="e.g., Senior Developer"
-                        className="border-gray-300 focus:border-blue-400"
-                      />
-                    </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="company-name">Company name</Label>
+                    <Input
+                      id="company-name"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="Acme Corp"
+                    />
                   </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="job-description" className="text-gray-700">Job Description</Label>
-                    <Textarea
-                      id="job-description"
-                      value={jobDescription}
-                      onChange={(e) => setJobDescription(e.target.value)}
-                      placeholder="Paste the job description here... The more details you provide, the better the result will be."
-                      rows={8}
-                      className="resize-none border-gray-300 focus:border-blue-400"
+                  <div className="space-y-1.5">
+                    <Label htmlFor="role-name">Role title</Label>
+                    <Input
+                      id="role-name"
+                      value={roleName}
+                      onChange={(e) => setRoleName(e.target.value)}
+                      placeholder="Senior Frontend Engineer"
                     />
                   </div>
                 </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="job-description">Job description</Label>
+                  <Textarea
+                    id="job-description"
+                    value={jobDescription}
+                    onChange={(e) => setJobDescription(e.target.value)}
+                    placeholder="Paste the job description"
+                    rows={8}
+                    className="resize-none"
+                  />
+                </div>
               </CardContent>
             </Card>
 
-            <Card className="border-gray-200 shadow-md hover:shadow-lg transition-shadow">
-              <CardHeader className="bg-gradient-to-r from-slate-50 to-blue-50 border-b">
-                <CardTitle className="flex items-center text-gray-800">
-                  <Wand2 className="h-5 w-5 mr-2 text-blue-500" />
-                  Generation Options
+            <Card className="flex flex-col">
+              <CardHeader className="border-b border-black/[0.08]">
+                <CardTitle className="flex items-center gap-2 text-base font-medium">
+                  <FileEdit size={16} strokeWidth={1.5} className="text-graphite-secondary" />
+                  <span>Tone &amp; generation</span>
                 </CardTitle>
-                <CardDescription className="text-gray-600">
-                  Choose your preferences for the cover letter style
-                </CardDescription>
+                <CardDescription>Choose a writing style for the draft</CardDescription>
               </CardHeader>
-              <CardContent className="pt-6">
-                <div className="space-y-6">
-                  <div className="space-y-2">
-                    <Label className="text-gray-700">Select Template Style</Label>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
-                      {templates.map(template => (
-                        <div 
+              <CardContent className="pt-6 space-y-6 flex-1">
+                <div className="space-y-2">
+                  <Label>Template style</Label>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                    {templates.map((template) => {
+                      const active = selectedTemplate === template.id;
+                      return (
+                        <button
+                          type="button"
                           key={template.id}
                           onClick={() => setSelectedTemplate(template.id)}
-                          className={`
-                            p-4 rounded-lg border-2 cursor-pointer transition-all
-                            ${selectedTemplate === template.id 
-                              ? 'border-blue-500 bg-blue-50/50' 
-                              : 'border-gray-200 hover:border-gray-300'}
-                          `}
+                          className={`text-left p-4 rounded-lg border transition-colors duration-150 ${
+                            active
+                              ? "border-cobalt bg-cobalt-subtle/60"
+                              : "border-black/[0.08] bg-white hover:bg-graphite-bg"
+                          }`}
                         >
-                          <div className="flex justify-between items-start mb-2">
-                            <span className="font-medium">{template.name}</span>
-                            {selectedTemplate === template.id && (
-                              <CheckCircle2 className="h-4 w-4 text-blue-500" />
+                          <div className="flex justify-between items-center mb-1.5">
+                            <span className="text-sm font-medium text-graphite-ink">
+                              {template.name}
+                            </span>
+                            {active && (
+                              <CheckCircle2 size={15} strokeWidth={1.5} className="text-cobalt-ink" />
                             )}
                           </div>
-                          <p className="text-xs text-gray-500">{template.description}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-4">
-                    <Button 
-                      onClick={handleGenerate} 
-                      disabled={isGenerating || !selectedResume || !jobDescription}
-                      className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white"
-                    >
-                      {isGenerating ? (
-                        <>
-                          <CircleDashed className="mr-2 h-4 w-4 animate-spin" />
-                          Generating...
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="mr-2 h-4 w-4" />
-                          Generate Cover Letter
-                        </>
-                      )}
-                    </Button>
-                    
-                    {isGenerating && (
-                      <div className="mt-4">
-                        <div className="flex justify-between text-xs text-gray-500 mb-1">
-                          <span>Generating your cover letter...</span>
-                          <span>{generationProgress}%</span>
-                        </div>
-                        <div className="w-full bg-gray-100 rounded-full h-2">
-                          <div 
-                            className="bg-gradient-to-r from-blue-500 to-purple-600 h-2 rounded-full transition-all duration-300" 
-                            style={{ width: `${generationProgress}%` }}
-                          ></div>
-                        </div>
-                      </div>
-                    )}
-                    
-                    {error && (
-                      <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-md text-red-700 text-sm flex items-start">
-                        <AlertTriangle className="h-5 w-5 mr-2 flex-shrink-0 mt-0.5" />
-                        <span>{error}</span>
-                      </div>
-                    )}
+                          <p className="text-xs text-graphite-muted leading-relaxed">
+                            {template.description}
+                          </p>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              </CardContent>
-              <CardFooter className="bg-gray-50 border-t px-6 py-4">
-                <div className="flex items-center text-sm text-gray-600">
-                  <Briefcase className="h-4 w-4 text-blue-500 mr-2" />
-                  <span>Personalized to match the job requirements and your qualifications</span>
-                </div>
-              </CardFooter>
-            </Card>
-          </motion.div>
-        </TabsContent>
 
-        <TabsContent value="view">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5 }}
-          >
-            <Card className="border-gray-200 shadow-lg">
-              <CardHeader className={`border-b ${editorMode ? 'bg-amber-50' : 'bg-gradient-to-r from-green-50 to-emerald-50'}`}>
-                <div className="flex justify-between items-center">
-                  <CardTitle className="flex items-center text-gray-800">
-                    <FileText className={`h-5 w-5 mr-2 ${editorMode ? 'text-amber-500' : 'text-green-500'}`} />
-                    {editorMode ? 'Edit Your Cover Letter' : 'Your Generated Cover Letter'}
-                  </CardTitle>
+                <div className="pt-2 space-y-4">
                   <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setEditorMode(!editorMode)}
-                    className={`h-8 ${editorMode ? 'text-amber-600' : 'text-green-600'}`}
+                    onClick={handleGenerate}
+                    disabled={isGenerating || !selectedResume || !jobDescription}
+                    className="w-full h-10"
                   >
-                    {editorMode ? (
+                    {isGenerating ? (
                       <>
-                        <CheckCircle2 className="h-4 w-4 mr-1" /> Done Editing
+                        <CircleDashed size={16} strokeWidth={1.5} className="animate-spin" />
+                        <span>Generating draft</span>
                       </>
                     ) : (
                       <>
-                        <Edit3 className="h-4 w-4 mr-1" /> Edit
+                        <span>Generate cover letter</span>
+                        <ArrowRight size={16} strokeWidth={1.5} />
                       </>
                     )}
                   </Button>
-                </div>
-                <CardDescription className="text-gray-600">
-                  {editorMode 
-                    ? 'Make any necessary adjustments to your cover letter'
-                    : `Cover letter for ${companyName || '[Company Name]'} - ${roleName || '[Position]'}`}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="pt-6">
-                <div className="space-y-4">
-                  <Textarea
-                    value={coverLetter}
-                    onChange={(e) => setCoverLetter(e.target.value)}
-                    rows={15}
-                    className={`
-                      resize-none font-serif text-base leading-relaxed p-6
-                      ${editorMode 
-                        ? 'border-amber-300 focus:border-amber-400 bg-white' 
-                        : 'border-gray-200 bg-gray-50 focus:bg-white'}
-                    `}
-                    readOnly={!editorMode}
-                  />
-                  
-                  <div className="flex flex-wrap gap-4 justify-end">
-                    <Button 
-                      variant="outline" 
-                      onClick={handleCopy}
-                      className="border-gray-300 hover:bg-gray-50 text-gray-700"
-                    >
-                      <Copy className="mr-2 h-4 w-4" />
-                      Copy to Clipboard
-                    </Button>
-                    <Button 
-                      onClick={handleDownload}
-                      className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white"
-                    >
-                      <Download className="mr-2 h-4 w-4" />
-                      Download as Text
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      onClick={() => setActiveTab("create")}
-                      className="border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-700"
-                    >
-                      <ArrowRight className="mr-2 h-4 w-4" />
-                      Create Another
-                    </Button>
-                  </div>
+
+                  {isGenerating && (
+                    <div>
+                      <div className="flex justify-between font-mono text-xs text-graphite-muted mb-1.5 tabular-figure">
+                        <span>Drafting letter</span>
+                        <span>{generationProgress}%</span>
+                      </div>
+                      <div className="w-full bg-graphite-raised rounded-full h-1.5 overflow-hidden">
+                        <div
+                          className="bg-cobalt h-full rounded-full transition-[width] duration-200 ease-out-expo"
+                          style={{ width: `${generationProgress}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {error && (
+                    <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-start gap-2">
+                      <AlertTriangle size={16} strokeWidth={1.5} className="shrink-0 mt-0.5" />
+                      <span>{error}</span>
+                    </div>
+                  )}
                 </div>
               </CardContent>
-              <CardFooter className="bg-gray-50 border-t px-6 py-4">
-                <div className="text-sm text-gray-500 italic">
-                  Pro tip: Customize the letter to reflect your unique voice and personality before sending.
+              <CardFooter className="bg-graphite-bg border-t border-black/[0.08] px-6 py-3.5">
+                <div className="flex items-center gap-2 text-xs text-graphite-secondary">
+                  <Briefcase size={15} strokeWidth={1.5} className="text-graphite-muted" />
+                  <span>Aligned to your selected resume and target job posting</span>
                 </div>
               </CardFooter>
             </Card>
-          </motion.div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="view">
+          <Card>
+            <CardHeader className="border-b border-black/[0.08]">
+              <div className="flex justify-between items-center gap-4">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base font-medium">
+                    <FileText size={16} strokeWidth={1.5} className="text-graphite-secondary" />
+                    <span>{editorMode ? "Edit cover letter" : "Generated cover letter"}</span>
+                  </CardTitle>
+                  <CardDescription className="mt-1">
+                    {editorMode
+                      ? "Adjust phrasing directly before copying or downloading"
+                      : `Draft for ${companyName || "Target Company"} — ${roleName || "Target Role"}`}
+                  </CardDescription>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditorMode(!editorMode)}
+                >
+                  {editorMode ? (
+                    <>
+                      <CheckCircle2 size={15} strokeWidth={1.5} />
+                      <span>Done editing</span>
+                    </>
+                  ) : (
+                    <>
+                      <Edit3 size={15} strokeWidth={1.5} />
+                      <span>Edit</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-6 space-y-5">
+              <Textarea
+                value={coverLetter}
+                onChange={(e) => setCoverLetter(e.target.value)}
+                rows={15}
+                className={`resize-none text-sm leading-relaxed p-5 ${
+                  editorMode ? "bg-white border-cobalt" : "bg-graphite-bg"
+                }`}
+                readOnly={!editorMode}
+              />
+
+              <div className="flex flex-wrap gap-3 justify-end">
+                <Button variant="outline" onClick={handleCopy}>
+                  <Copy size={15} strokeWidth={1.5} />
+                  <span>Copy text</span>
+                </Button>
+                <Button variant="outline" onClick={() => setActiveTab("create")}>
+                  <ArrowRight size={15} strokeWidth={1.5} />
+                  <span>Draft another</span>
+                </Button>
+                <Button onClick={handleDownload}>
+                  <Download size={15} strokeWidth={1.5} />
+                  <span>Download TXT</span>
+                </Button>
+              </div>
+            </CardContent>
+            <CardFooter className="bg-graphite-bg border-t border-black/[0.08] px-6 py-3.5">
+              <p className="text-xs text-graphite-muted">
+                Review company names, dates, and specific project outcomes before sending.
+              </p>
+            </CardFooter>
+          </Card>
         </TabsContent>
       </Tabs>
-    </motion.div>
+    </div>
   );
 }

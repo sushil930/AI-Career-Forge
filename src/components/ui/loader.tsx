@@ -17,13 +17,13 @@ export const Loader: React.FC<LoaderProps> = ({
   stroke = "5", 
   bgOpacity = "0.1", 
   speed = "1.75", 
-  color = "#3B82F6", // Default to blue
+  color = "#1d4ed8",
   fullScreen = false,
   className = ""
 }) => {
   if (fullScreen) {
     return (
-      <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-50">
+      <div className="fixed inset-0 flex items-center justify-center bg-white/90 z-50">
         <LineWobble
           size={size}
           stroke={stroke}

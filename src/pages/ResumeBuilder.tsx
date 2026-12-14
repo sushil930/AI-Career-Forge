@@ -5,13 +5,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CircleDashed, Trash2, Plus, TestTube2, FileText, CheckCircle, ChevronRight, ChevronLeft, Download, RefreshCw } from "lucide-react";
+import {
+  CircleDashed,
+  Trash2,
+  Plus,
+  FileText,
+  CheckCircle,
+  ChevronRight,
+  ChevronLeft,
+  Download,
+  RefreshCw,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import apiClient from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { motion } from "framer-motion";
 
 interface ResumeInputData {
   personalInfo: {
@@ -89,9 +97,7 @@ const initialUserInfo: ResumeInputData = {
       details: [],
     },
   ],
-  skills: [
-    { category: "General", items: [] }
-  ],
+  skills: [{ category: "General", items: [] }],
   certifications: [],
   projects: [],
   targetJobDescription: "",
@@ -104,34 +110,33 @@ const mockResumeData: ResumeInputData = {
     phone: "555-123-4567",
     linkedin: "linkedin.com/in/alexjohnson",
     portfolio: "alexjohnson.dev",
-    address: "123 Tech Street, Silicon Valley, CA 94000",
+    address: "San Francisco, CA",
   },
-  summary: "Highly motivated and results-oriented Software Engineer with 5+ years of experience in developing and deploying scalable web applications. Proficient in full-stack development with expertise in React, Node.js, and cloud technologies. Seeking to leverage strong problem-solving skills and a passion for innovation in a challenging role at a forward-thinking company.",
+  summary:
+    "Software Engineer with 5+ years of experience building scalable web applications across React, TypeScript, and Node.js. Focused on reliable frontend architecture, API design, and measurable performance gains.",
   targetJobRole: "Senior Software Engineer",
   experience: [
     {
       jobTitle: "Software Engineer",
       company: "Innovate Solutions Inc.",
       location: "San Francisco, CA",
-      startDate: "2021-06-01",
+      startDate: "2021-06",
       endDate: "Present",
       responsibilities: [
-        "Developed and maintained front-end and back-end components for enterprise-level applications.",
-        "Collaborated with cross-functional teams to define, design, and ship new features.",
-        "Improved application performance by 20% through code optimization and refactoring.",
-        "Mentored junior developers and conducted code reviews."
+        "Built and maintained full-stack TypeScript services supporting enterprise customer workflows.",
+        "Reduced initial bundle size by 28% through route-level code splitting and caching.",
+        "Led code reviews and mentored three junior engineers across quarterly releases.",
       ],
     },
     {
       jobTitle: "Junior Developer",
       company: "Tech Start LLC",
       location: "Austin, TX",
-      startDate: "2019-01-15",
-      endDate: "2021-05-30",
+      startDate: "2019-01",
+      endDate: "2021-05",
       responsibilities: [
-        "Assisted in the development of web applications using JavaScript and Python.",
-        "Participated in daily stand-ups and agile development processes.",
-        "Contributed to bug fixing and software testing.",
+        "Shipped customer dashboard features using JavaScript, React, and Python.",
+        "Added integration tests covering authentication and billing flows.",
       ],
     },
   ],
@@ -140,25 +145,16 @@ const mockResumeData: ResumeInputData = {
       institution: "University of Technology",
       degree: "Master of Science",
       fieldOfStudy: "Computer Science",
-      startDate: "2017-09-01",
-      endDate: "2019-05-15",
-      details: ["Thesis on Machine Learning applications in web development", "GPA: 3.8/4.0"],
-    },
-    {
-      institution: "State College",
-      degree: "Bachelor of Science",
-      fieldOfStudy: "Information Technology",
-      startDate: "2013-09-01",
-      endDate: "2017-05-20",
-      details: ["Graduated Cum Laude", "President of Coding Club"],
+      startDate: "2017-09",
+      endDate: "2019-05",
+      details: ["GPA: 3.8/4.0"],
     },
   ],
   skills: [
-    { category: "Programming Languages", items: ["JavaScript (ES6+)", "Python", "Java", "TypeScript", "SQL"] },
-    { category: "Frameworks/Libraries", items: ["React", "Node.js", "Express.js", "Spring Boot", "Next.js"] },
-    { category: "Databases", items: ["MongoDB", "PostgreSQL", "MySQL", "Redis"] },
-    { category: "Tools/Platforms", items: ["Git", "Docker", "AWS", "Kubernetes", "JIRA"] },
-    { category: "Methodologies", items: ["Agile", "Scrum", "CI/CD"] }
+    { category: "Languages", items: ["TypeScript", "JavaScript", "Python", "SQL"] },
+    { category: "Frameworks", items: ["React", "Node.js", "Express", "Next.js"] },
+    { category: "Databases", items: ["PostgreSQL", "MongoDB", "Redis"] },
+    { category: "Infrastructure", items: ["Docker", "AWS", "Git", "CI/CD"] },
   ],
   certifications: [
     {
@@ -166,33 +162,33 @@ const mockResumeData: ResumeInputData = {
       issuingOrganization: "Amazon Web Services",
       dateObtained: "2022-08-10",
     },
-    {
-      name: "Certified ScrumMaster (CSM)",
-      issuingOrganization: "Scrum Alliance",
-      dateObtained: "2021-03-20",
-    },
   ],
   projects: [
     {
-      name: "E-commerce Platform",
-      description: "Developed a full-stack e-commerce platform with features like product listings, shopping cart, user authentication, and payment gateway integration.",
-      technologies: ["React", "Node.js", "MongoDB", "Stripe API"],
-      link: "github.com/alexjohnson/ecommerce-platform",
-    },
-    {
-      name: "AI Powered Chatbot",
-      description: "Built an intelligent chatbot for customer support using NLP techniques, integrated with a live-chat system.",
-      technologies: ["Python", "Flask", "Dialogflow", "WebSocket"],
-      link: "alexjohnson.dev/chatbot-project",
+      name: "Commerce Storefront",
+      description:
+        "Full-stack storefront with catalog filtering, cart state, and Stripe checkout.",
+      technologies: ["React", "Node.js", "PostgreSQL", "Stripe"],
+      link: "github.com/alexjohnson/storefront",
     },
   ],
-  targetJobDescription: "Seeking a challenging Senior Software Engineer position focused on building innovative and scalable solutions. Interested in roles that involve full-stack development, cloud architecture, and leading a team of talented engineers. The ideal company values collaboration, continuous learning, and making a positive impact through technology.",
+  targetJobDescription:
+    "Senior Software Engineer focused on full-stack TypeScript web applications, cloud infrastructure, and cross-team technical leadership.",
 };
 
+const TAB_ORDER = [
+  "personal",
+  "summary",
+  "experience",
+  "education",
+  "skills",
+  "projects",
+  "certs",
+] as const;
+
 const ResumeBuilder = () => {
-  const [activeTab, setActiveTab] = useState("personal");
+  const [activeTab, setActiveTab] = useState<string>("personal");
   const [userInfo, setUserInfo] = useState<ResumeInputData>(initialUserInfo);
-  const [skillInput, setSkillInput] = useState("");
   const [respInput, setRespInput] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedText, setGeneratedText] = useState<string | null>(null);
@@ -201,41 +197,41 @@ const ResumeBuilder = () => {
 
   useEffect(() => {
     let filled = 0;
-    let total = 7;
-    
+    const total = 7;
+
     if (userInfo.personalInfo.name && userInfo.personalInfo.email) filled++;
-    
     if (userInfo.summary && userInfo.summary.length > 10) filled++;
-    
     if (userInfo.experience[0]?.jobTitle && userInfo.experience[0]?.company) filled++;
-    
     if (userInfo.education[0]?.institution && userInfo.education[0]?.degree) filled++;
-    
     if (userInfo.skills[0]?.items.length > 0) filled++;
-    
     if (userInfo.projects && userInfo.projects.length > 0) filled++;
-    
     if (userInfo.certifications && userInfo.certifications.length > 0) filled++;
-    
+
     setProgress(Math.round((filled / total) * 100));
   }, [userInfo]);
 
   const handleFillWithMockData = () => {
     setUserInfo(mockResumeData);
-    toast.info("Form filled with mock data. Feel free to edit!");
+    toast.info("Sample data loaded into form");
   };
 
-  const handleInputChange = (section: keyof ResumeInputData, field: string, value: any, index?: number) => {
-    setUserInfo(prev => {
-      const newState = JSON.parse(JSON.stringify(prev));
+  const handleInputChange = (
+    section: keyof ResumeInputData,
+    field: string,
+    value: string | string[],
+    index?: number
+  ) => {
+    setUserInfo((prev) => {
+      const newState = JSON.parse(JSON.stringify(prev)) as ResumeInputData;
 
       if (index !== undefined && Array.isArray(newState[section])) {
-        if (!newState[section][index]) newState[section][index] = {};
-        newState[section][index][field] = value;
-      } else if (typeof newState[section] === 'object' && newState[section] !== null) {
-        (newState[section] as any)[field] = value;
+        const list = newState[section] as Record<string, unknown>[];
+        if (!list[index]) list[index] = {};
+        list[index][field] = value;
+      } else if (typeof newState[section] === "object" && newState[section] !== null) {
+        (newState[section] as Record<string, unknown>)[field] = value;
       } else {
-        (newState as any)[field] = value;
+        (newState as unknown as Record<string, unknown>)[field] = value;
       }
       return newState;
     });
@@ -243,8 +239,8 @@ const ResumeBuilder = () => {
 
   const addResponsibility = (expIndex: number) => {
     if (!respInput.trim()) return;
-    setUserInfo(prev => {
-      const newState = JSON.parse(JSON.stringify(prev));
+    setUserInfo((prev) => {
+      const newState = JSON.parse(JSON.stringify(prev)) as ResumeInputData;
       if (!newState.experience[expIndex].responsibilities) {
         newState.experience[expIndex].responsibilities = [];
       }
@@ -255,71 +251,56 @@ const ResumeBuilder = () => {
   };
 
   const removeResponsibility = (expIndex: number, respIndex: number) => {
-    setUserInfo(prev => {
-      const newState = JSON.parse(JSON.stringify(prev));
+    setUserInfo((prev) => {
+      const newState = JSON.parse(JSON.stringify(prev)) as ResumeInputData;
       newState.experience[expIndex].responsibilities.splice(respIndex, 1);
       return newState;
     });
   };
 
-  const addSkill = (skillIndex: number) => {
-    if (!skillInput.trim()) return;
-    setUserInfo(prev => {
-      const newState = JSON.parse(JSON.stringify(prev));
-      if (!newState.skills[skillIndex].items) {
-        newState.skills[skillIndex].items = [];
-      }
-      newState.skills[skillIndex].items.push(skillInput.trim());
-      return newState;
-    });
-    setSkillInput("");
-  };
-
-  const removeSkill = (skillIndex: number, itemIndex: number) => {
-    setUserInfo(prev => {
-      const newState = JSON.parse(JSON.stringify(prev));
-      newState.skills[skillIndex].items.splice(itemIndex, 1);
-      return newState;
-    });
+  const removeSkillSet = (skillIndex: number) => {
+    setUserInfo((prev) => ({
+      ...prev,
+      skills: prev.skills.filter((_, i) => i !== skillIndex),
+    }));
   };
 
   const addExperienceBlock = () => {
-    setUserInfo(prev => ({
+    setUserInfo((prev) => ({
       ...prev,
-      experience: [...prev.experience, { jobTitle: "", company: "", startDate: "", endDate: "", responsibilities: [] }]
+      experience: [
+        ...prev.experience,
+        { jobTitle: "", company: "", startDate: "", endDate: "", responsibilities: [] },
+      ],
     }));
   };
 
   const removeExperienceBlock = (index: number) => {
-    setUserInfo(prev => ({
+    setUserInfo((prev) => ({
       ...prev,
-      experience: prev.experience.filter((_, i) => i !== index)
+      experience: prev.experience.filter((_, i) => i !== index),
     }));
   };
 
   const addSkillCategory = () => {
-    setUserInfo(prev => ({
+    setUserInfo((prev) => ({
       ...prev,
-      skills: [...prev.skills, { category: "New Category", items: [] }]
+      skills: [...prev.skills, { category: "New category", items: [] }],
     }));
   };
 
   const handleNextTab = () => {
-    if (activeTab === "personal") setActiveTab("summary");
-    else if (activeTab === "summary") setActiveTab("experience");
-    else if (activeTab === "experience") setActiveTab("education");
-    else if (activeTab === "education") setActiveTab("skills");
-    else if (activeTab === "skills") setActiveTab("projects");
-    else if (activeTab === "projects") setActiveTab("certs");
+    const idx = TAB_ORDER.indexOf(activeTab as (typeof TAB_ORDER)[number]);
+    if (idx >= 0 && idx < TAB_ORDER.length - 1) {
+      setActiveTab(TAB_ORDER[idx + 1]);
+    }
   };
 
   const handlePrevTab = () => {
-    if (activeTab === "certs") setActiveTab("projects");
-    else if (activeTab === "projects") setActiveTab("skills");
-    else if (activeTab === "skills") setActiveTab("education");
-    else if (activeTab === "education") setActiveTab("experience");
-    else if (activeTab === "experience") setActiveTab("summary");
-    else if (activeTab === "summary") setActiveTab("personal");
+    const idx = TAB_ORDER.indexOf(activeTab as (typeof TAB_ORDER)[number]);
+    if (idx > 0) {
+      setActiveTab(TAB_ORDER[idx - 1]);
+    }
   };
 
   const generateResumeContent = async () => {
@@ -330,7 +311,9 @@ const ResumeBuilder = () => {
       !userInfo.education[0]?.institution ||
       userInfo.skills[0]?.items.length === 0
     ) {
-      toast.error("Please fill in required fields (Name, Email, first Experience, first Education, first Skill set).");
+      toast.error(
+        "Please fill in required fields (Name, Email, first Experience, first Education, first Skill set)."
+      );
       return;
     }
 
@@ -339,23 +322,22 @@ const ResumeBuilder = () => {
     setGeneratedResumeId(null);
 
     try {
-      const response = await apiClient.post('/api/builder/generate', userInfo);
+      const response = await apiClient.post("/api/builder/generate", userInfo);
 
       if (response.status === 201 && response.data.generatedText && response.data.generatedResumeId) {
         setGeneratedText(response.data.generatedText);
         setGeneratedResumeId(response.data.generatedResumeId);
-        toast.success(response.data.message || "Resume generated successfully!");
+        toast.success(response.data.message || "Resume generated");
       } else {
         toast.error("Generation succeeded but response format was unexpected.");
-        console.error("Unexpected generation response:", response);
       }
-
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Generation Error:", error);
+      const err = error as { response?: { data?: { message?: string } }; request?: unknown };
       let errorMessage = "Error generating resume. Please try again.";
-      if (error.response) {
-        errorMessage = error.response.data?.message || errorMessage;
-      } else if (error.request) {
+      if (err.response) {
+        errorMessage = err.response.data?.message || errorMessage;
+      } else if (err.request) {
         errorMessage = "Network error. Could not reach the server.";
       }
       toast.error(errorMessage);
@@ -366,360 +348,315 @@ const ResumeBuilder = () => {
 
   const downloadResume = () => {
     if (!generatedResumeId) {
-      toast.error("No generated resume ID found. Please generate a resume first.");
+      toast.error("Please generate a resume first.");
       return;
     }
     if (!apiClient.defaults.baseURL) {
       toast.error("API client base URL is not configured.");
-      console.error("apiClient.defaults.baseURL is missing");
       return;
     }
 
     const downloadUrl = `${apiClient.defaults.baseURL}/api/builder/download/${generatedResumeId}`;
-    toast.info("Initiating PDF download...");
-    console.log(`Attempting to download PDF from: ${downloadUrl}`);
-
-    window.open(downloadUrl, '_blank');
+    toast.info("Starting PDF download");
+    window.open(downloadUrl, "_blank");
   };
 
   return (
-    <div className="container mx-auto py-4 sm:py-6 md:py-8 px-3 sm:px-4 md:px-6 lg:px-8 max-w-6xl">
-      <motion.div 
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="mb-4 sm:mb-6 md:mb-8"
-      >
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
-          <div>
-            <h1 className="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">Resume Builder</h1>
-            <p className="text-gray-600 mt-1 sm:mt-2 text-base sm:text-lg">
-              Craft your perfect resume with our AI-powered assistant
-            </p>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto">
-            <Button 
-              variant="outline" 
-              onClick={handleFillWithMockData} 
-              className="bg-gradient-to-r from-amber-50 to-amber-100 hover:from-amber-100 hover:to-amber-200 text-amber-700 border border-amber-300 text-xs sm:text-sm h-9 sm:h-10"
-              size="sm"
-            >
-              <TestTube2 className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
-              Fill with Example Data
-            </Button>
-            {!generatedText && (
-              <Button 
-                onClick={generateResumeContent}
-                disabled={isGenerating}
-                className="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white text-xs sm:text-sm h-9 sm:h-10"
-                size="sm"
-              >
-                {isGenerating ? (
-                  <>
-                    <CircleDashed className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw className="mr-1 sm:mr-2 h-3 w-3 sm:h-4 sm:w-4" />
-                    Generate Resume
-                  </>
-                )}
-              </Button>
-            )}
-          </div>
+    <div className="container mx-auto py-8 px-4 sm:px-6 max-w-6xl space-y-6">
+      <div className="pb-4 border-b border-black/[0.08] flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-graphite-ink">
+            Resume builder
+          </h1>
+          <p className="text-sm text-graphite-secondary mt-1">
+            Enter your experience and credentials to generate a structured resume and PDF
+          </p>
         </div>
-        
-        {!generatedText && (
-          <motion.div 
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-            className="mb-6"
-          >
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-sm font-medium text-gray-500">Resume Completion</span>
-              <Badge variant="outline" className={progress === 100 ? "bg-green-100 text-green-800 border-green-300" : ""}>
-                {progress}%
-              </Badge>
-            </div>
-            <Progress value={progress} className="h-2" />
-          </motion.div>
-        )}
-      </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 md:gap-8">
+        <div className="flex flex-wrap gap-2.5">
+          <Button variant="outline" size="sm" onClick={handleFillWithMockData}>
+            Load sample data
+          </Button>
+          {!generatedText && (
+            <Button onClick={generateResumeContent} disabled={isGenerating} size="sm">
+              {isGenerating ? (
+                <>
+                  <CircleDashed size={15} strokeWidth={1.5} className="animate-spin" />
+                  <span>Generating</span>
+                </>
+              ) : (
+                <>
+                  <RefreshCw size={15} strokeWidth={1.5} />
+                  <span>Generate resume</span>
+                </>
+              )}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {!generatedText && (
+        <div className="space-y-1.5">
+          <div className="flex justify-between items-center text-xs">
+            <span className="text-graphite-muted font-medium">Section completion</span>
+            <span className="font-mono text-graphite-ink tabular-figure">{progress}%</span>
+          </div>
+          <Progress value={progress} className="h-1.5" />
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {!generatedText ? (
-          <motion.div 
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5, delay: 0.3 }}
-            className="lg:col-span-2"
-          >
-            <Card className="overflow-hidden border-gray-200 shadow-lg">
-              <CardHeader className="bg-gradient-to-r from-slate-50 to-gray-50 border-b py-3 sm:py-4 px-4 sm:px-6">
-                <CardTitle className="text-gray-800 text-lg sm:text-xl">Build Your Resume</CardTitle>
-                <CardDescription className="text-gray-600 text-xs sm:text-sm">
-                  Fill out each section to create a professional resume
-                </CardDescription>
+          <div className="lg:col-span-2">
+            <Card className="overflow-hidden">
+              <CardHeader className="border-b border-black/[0.08] py-4">
+                <CardTitle className="text-base font-medium">Resume sections</CardTitle>
+                <CardDescription>Complete each section to draft your resume</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                  <TabsList className="w-full rounded-none border-b bg-gray-50 px-1 sm:px-2 py-0 h-auto flex flex-wrap overflow-x-auto">
-                    <TabsTrigger 
-                      value="personal" 
-                      className={`py-2 sm:py-3 px-2 sm:px-4 text-xs sm:text-sm rounded-none border-b-2 ${activeTab === "personal" ? "border-blue-500" : "border-transparent"}`}
-                    >
-                      Personal Info
-                    </TabsTrigger>
-                    <TabsTrigger 
-                      value="summary" 
-                      className={`py-2 sm:py-3 px-2 sm:px-4 text-xs sm:text-sm rounded-none border-b-2 ${activeTab === "summary" ? "border-blue-500" : "border-transparent"}`}
-                    >
-                      Summary
-                    </TabsTrigger>
-                    <TabsTrigger 
-                      value="experience" 
-                      className={`py-2 sm:py-3 px-2 sm:px-4 text-xs sm:text-sm rounded-none border-b-2 ${activeTab === "experience" ? "border-blue-500" : "border-transparent"}`}
-                    >
-                      Experience
-                    </TabsTrigger>
-                    <TabsTrigger 
-                      value="education" 
-                      className={`py-2 sm:py-3 px-2 sm:px-4 text-xs sm:text-sm rounded-none border-b-2 ${activeTab === "education" ? "border-blue-500" : "border-transparent"}`}
-                    >
-                      Education
-                    </TabsTrigger>
-                    <TabsTrigger 
-                      value="skills" 
-                      className={`py-2 sm:py-3 px-2 sm:px-4 text-xs sm:text-sm rounded-none border-b-2 ${activeTab === "skills" ? "border-blue-500" : "border-transparent"}`}
-                    >
-                      Skills
-                    </TabsTrigger>
-                    <TabsTrigger 
-                      value="projects" 
-                      className={`py-2 sm:py-3 px-2 sm:px-4 text-xs sm:text-sm rounded-none border-b-2 ${activeTab === "projects" ? "border-blue-500" : "border-transparent"}`}
-                    >
-                      Projects
-                    </TabsTrigger>
-                    <TabsTrigger 
-                      value="certs" 
-                      className={`py-2 sm:py-3 px-2 sm:px-4 text-xs sm:text-sm rounded-none border-b-2 ${activeTab === "certs" ? "border-blue-500" : "border-transparent"}`}
-                    >
-                      Certifications
-                    </TabsTrigger>
+                  <TabsList className="w-full justify-start rounded-none border-b border-black/[0.08] bg-graphite-bg px-2 py-0 h-auto flex flex-wrap">
+                    {[
+                      { id: "personal", label: "Personal" },
+                      { id: "summary", label: "Summary" },
+                      { id: "experience", label: "Experience" },
+                      { id: "education", label: "Education" },
+                      { id: "skills", label: "Skills" },
+                      { id: "projects", label: "Projects" },
+                      { id: "certs", label: "Certifications" },
+                    ].map((tab) => (
+                      <TabsTrigger
+                        key={tab.id}
+                        value={tab.id}
+                        className="py-2.5 px-3 text-xs sm:text-sm rounded-none border-b-2 border-transparent data-[state=active]:border-cobalt data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+                      >
+                        {tab.label}
+                      </TabsTrigger>
+                    ))}
                   </TabsList>
 
-                  <TabsContent value="personal" className="p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                      <div className="space-y-1 sm:space-y-2">
-                        <Label htmlFor="name" className="text-gray-700 text-sm sm:text-base">Full Name <span className="text-red-500">*</span></Label>
+                  <TabsContent value="personal" className="p-6 space-y-5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="name">
+                          Full name <span className="text-red-600">*</span>
+                        </Label>
                         <Input
                           id="name"
                           value={userInfo.personalInfo.name}
-                          onChange={(e) => handleInputChange('personalInfo', "name", e.target.value)}
-                          placeholder="John Doe"
-                          className="border-gray-300 focus:border-blue-400 h-8 sm:h-10 text-sm sm:text-base"
+                          onChange={(e) => handleInputChange("personalInfo", "name", e.target.value)}
+                          placeholder="Alex Johnson"
                         />
                       </div>
-                      <div className="space-y-1 sm:space-y-2">
-                        <Label htmlFor="email" className="text-gray-700 text-sm sm:text-base">Email <span className="text-red-500">*</span></Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="email">
+                          Email <span className="text-red-600">*</span>
+                        </Label>
                         <Input
                           id="email"
                           type="email"
                           value={userInfo.personalInfo.email}
-                          onChange={(e) => handleInputChange('personalInfo', "email", e.target.value)}
-                          placeholder="john.doe@example.com"
-                          className="border-gray-300 focus:border-blue-400 h-8 sm:h-10 text-sm sm:text-base"
+                          onChange={(e) => handleInputChange("personalInfo", "email", e.target.value)}
+                          placeholder="alex@example.com"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="phone" className="text-gray-700">Phone Number</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="phone">Phone</Label>
                         <Input
                           id="phone"
                           value={userInfo.personalInfo.phone}
-                          onChange={(e) => handleInputChange('personalInfo', "phone", e.target.value)}
-                          placeholder="(123) 456-7890"
-                          className="border-gray-300 focus:border-blue-400"
+                          onChange={(e) => handleInputChange("personalInfo", "phone", e.target.value)}
+                          placeholder="(555) 123-4567"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="linkedin" className="text-gray-700">LinkedIn Profile</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="linkedin">LinkedIn</Label>
                         <Input
                           id="linkedin"
                           value={userInfo.personalInfo.linkedin}
-                          onChange={(e) => handleInputChange('personalInfo', "linkedin", e.target.value)}
-                          placeholder="linkedin.com/in/johndoe"
-                          className="border-gray-300 focus:border-blue-400"
+                          onChange={(e) =>
+                            handleInputChange("personalInfo", "linkedin", e.target.value)
+                          }
+                          placeholder="linkedin.com/in/alexjohnson"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="portfolio" className="text-gray-700">Portfolio URL</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="portfolio">Portfolio</Label>
                         <Input
                           id="portfolio"
                           value={userInfo.personalInfo.portfolio}
-                          onChange={(e) => handleInputChange('personalInfo', "portfolio", e.target.value)}
-                          placeholder="johndoe.com"
-                          className="border-gray-300 focus:border-blue-400"
+                          onChange={(e) =>
+                            handleInputChange("personalInfo", "portfolio", e.target.value)
+                          }
+                          placeholder="alexjohnson.dev"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="address" className="text-gray-700">Location</Label>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="address">Location</Label>
                         <Input
                           id="address"
                           value={userInfo.personalInfo.address}
-                          onChange={(e) => handleInputChange('personalInfo', "address", e.target.value)}
+                          onChange={(e) =>
+                            handleInputChange("personalInfo", "address", e.target.value)
+                          }
                           placeholder="City, State"
-                          className="border-gray-300 focus:border-blue-400"
                         />
                       </div>
                     </div>
-                    <div className="pt-3 sm:pt-4 flex justify-end">
-                      <Button 
-                        onClick={handleNextTab}
-                        className="bg-blue-600 hover:bg-blue-700 h-8 sm:h-10 text-xs sm:text-sm"
-                        size="sm"
-                      >
-                        Next: Summary <ChevronRight className="ml-1 h-3 w-3 sm:h-4 sm:w-4" />
+                    <div className="pt-2 flex justify-end">
+                      <Button onClick={handleNextTab} size="sm">
+                        <span>Next: Summary</span>
+                        <ChevronRight size={15} strokeWidth={1.5} />
                       </Button>
                     </div>
                   </TabsContent>
 
-                  <TabsContent value="summary" className="p-6 space-y-6">
-                    <div className="space-y-3">
-                      <div className="flex items-center">
-                        <Label htmlFor="summary" className="text-gray-700 font-medium">Professional Summary</Label>
-                        <Badge variant="outline" className="ml-2 text-xs bg-blue-50 text-blue-700 border-blue-200">Recommended</Badge>
+                  <TabsContent value="summary" className="p-6 space-y-5">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="summary">Professional summary</Label>
+                        <span className="font-mono text-xs text-graphite-muted">Recommended</span>
                       </div>
-                      <p className="text-sm text-gray-500">Write a concise overview of your professional background, key skills, and career goals.</p>
+                      <p className="text-xs text-graphite-muted">
+                        Summarize your core background, domains, and target role focus.
+                      </p>
                       <Textarea
                         id="summary"
                         value={userInfo.summary}
-                        onChange={(e) => handleInputChange('summary', 'summary', e.target.value)}
-                        placeholder="A motivated professional with 5+ years of experience in..."
+                        onChange={(e) => handleInputChange("summary", "summary", e.target.value)}
+                        placeholder="Software engineer with 5+ years building web applications..."
                         rows={6}
-                        className="border-gray-300 focus:border-blue-400 resize-none"
+                        className="resize-none"
                       />
                     </div>
-                    <div className="pt-4 flex justify-between">
-                      <Button variant="outline" onClick={handlePrevTab}>
-                        <ChevronLeft className="mr-1 h-4 w-4" /> Previous
+                    <div className="pt-2 flex justify-between">
+                      <Button variant="outline" size="sm" onClick={handlePrevTab}>
+                        <ChevronLeft size={15} strokeWidth={1.5} />
+                        <span>Previous</span>
                       </Button>
-                      <Button 
-                        onClick={handleNextTab}
-                        className="bg-blue-600 hover:bg-blue-700"
-                      >
-                        Next: Experience <ChevronRight className="ml-1 h-4 w-4" />
+                      <Button onClick={handleNextTab} size="sm">
+                        <span>Next: Experience</span>
+                        <ChevronRight size={15} strokeWidth={1.5} />
                       </Button>
                     </div>
                   </TabsContent>
 
-                  <TabsContent value="experience" className="p-6 space-y-6">
+                  <TabsContent value="experience" className="p-6 space-y-5">
                     {userInfo.experience.map((exp, index) => (
-                      <Card key={index} className="p-0 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
-                        <div className="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
-                        <CardHeader className="p-4 bg-gray-50">
+                      <Card key={index} className="overflow-hidden">
+                        <CardHeader className="p-4 bg-graphite-bg border-b border-black/[0.08]">
                           <div className="flex justify-between items-center">
-                            <CardTitle className="text-base font-medium flex items-center">
-                              <FileText className="h-4 w-4 mr-2 text-blue-500" />
-                              Experience {index + 1}
+                            <CardTitle className="text-sm font-medium flex items-center gap-2">
+                              <FileText size={15} strokeWidth={1.5} className="text-graphite-secondary" />
+                              <span>Experience {index + 1}</span>
                               {exp.jobTitle && exp.company ? (
-                                <Badge variant="secondary" className="ml-2 bg-green-50 text-green-600 border-0">
-                                  <CheckCircle className="h-3 w-3 mr-1" /> Complete
-                                </Badge>
+                                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-700">
+                                  <CheckCircle size={12} strokeWidth={1.5} /> Complete
+                                </span>
                               ) : (
-                                <Badge variant="outline" className="ml-2 text-amber-600 bg-amber-50 border-amber-200">Required</Badge>
+                                <span className="font-mono text-[11px] text-amber-700">Required</span>
                               )}
                             </CardTitle>
                             {userInfo.experience.length > 1 && (
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                                className="text-destructive hover:text-destructive h-8"
                                 onClick={() => removeExperienceBlock(index)}
                               >
-                                <Trash2 size={14} className="mr-1" /> Remove
+                                <Trash2 size={14} strokeWidth={1.5} />
+                                <span>Remove</span>
                               </Button>
                             )}
                           </div>
                         </CardHeader>
                         <CardContent className="p-4 space-y-4">
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <Label htmlFor={`jobTitle-${index}`} className="text-gray-700">Job Title <span className="text-red-500">*</span></Label>
+                            <div className="space-y-1.5">
+                              <Label htmlFor={`jobTitle-${index}`}>
+                                Job title <span className="text-red-600">*</span>
+                              </Label>
                               <Input
                                 id={`jobTitle-${index}`}
                                 value={exp.jobTitle}
-                                onChange={(e) => handleInputChange('experience', "jobTitle", e.target.value, index)}
+                                onChange={(e) =>
+                                  handleInputChange("experience", "jobTitle", e.target.value, index)
+                                }
                                 placeholder="Software Engineer"
-                                className="border-gray-300 focus:border-blue-400"
                               />
                             </div>
-                            <div className="space-y-2">
-                              <Label htmlFor={`company-${index}`} className="text-gray-700">Company <span className="text-red-500">*</span></Label>
+                            <div className="space-y-1.5">
+                              <Label htmlFor={`company-${index}`}>
+                                Company <span className="text-red-600">*</span>
+                              </Label>
                               <Input
                                 id={`company-${index}`}
                                 value={exp.company}
-                                onChange={(e) => handleInputChange('experience', "company", e.target.value, index)}
-                                placeholder="Tech Company Inc."
-                                className="border-gray-300 focus:border-blue-400"
+                                onChange={(e) =>
+                                  handleInputChange("experience", "company", e.target.value, index)
+                                }
+                                placeholder="Acme Corp"
                               />
                             </div>
-                            <div className="space-y-2">
-                              <Label htmlFor={`location-${index}`} className="text-gray-700">Location</Label>
+                            <div className="space-y-1.5">
+                              <Label htmlFor={`location-${index}`}>Location</Label>
                               <Input
                                 id={`location-${index}`}
                                 value={exp.location}
-                                onChange={(e) => handleInputChange('experience', "location", e.target.value, index)}
+                                onChange={(e) =>
+                                  handleInputChange("experience", "location", e.target.value, index)
+                                }
                                 placeholder="San Francisco, CA"
-                                className="border-gray-300 focus:border-blue-400"
                               />
                             </div>
                             <div className="grid grid-cols-2 gap-3">
-                              <div className="space-y-2">
-                                <Label htmlFor={`startDate-${index}`} className="text-gray-700">Start Date</Label>
+                              <div className="space-y-1.5">
+                                <Label htmlFor={`startDate-${index}`}>Start</Label>
                                 <Input
                                   id={`startDate-${index}`}
                                   value={exp.startDate}
-                                  onChange={(e) => handleInputChange('experience', "startDate", e.target.value, index)}
+                                  onChange={(e) =>
+                                    handleInputChange("experience", "startDate", e.target.value, index)
+                                  }
                                   placeholder="YYYY-MM"
-                                  className="border-gray-300 focus:border-blue-400"
                                 />
                               </div>
-                              <div className="space-y-2">
-                                <Label htmlFor={`endDate-${index}`} className="text-gray-700">End Date</Label>
+                              <div className="space-y-1.5">
+                                <Label htmlFor={`endDate-${index}`}>End</Label>
                                 <Input
                                   id={`endDate-${index}`}
                                   value={exp.endDate}
-                                  onChange={(e) => handleInputChange('experience', "endDate", e.target.value, index)}
+                                  onChange={(e) =>
+                                    handleInputChange("experience", "endDate", e.target.value, index)
+                                  }
                                   placeholder="YYYY-MM"
-                                  className="border-gray-300 focus:border-blue-400"
                                 />
                               </div>
                             </div>
                           </div>
-                          <div className="space-y-3">
-                            <Label htmlFor={`responsibilities-${index}`} className="text-gray-700">Responsibilities & Achievements</Label>
+
+                          <div className="space-y-2">
+                            <Label htmlFor={`responsibilities-${index}`}>
+                              Responsibilities &amp; achievements
+                            </Label>
                             {exp.responsibilities?.length > 0 && (
-                              <ul className="space-y-2 mt-2 mb-4">
-                                {exp.responsibilities?.map((resp, rIndex) => (
-                                  <motion.li 
-                                    key={rIndex} 
-                                    initial={{ opacity: 0, x: -10 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    transition={{ duration: 0.3 }}
-                                    className="text-sm flex items-center bg-gray-50 px-3 py-2 rounded-md border border-gray-200"
+                              <ul className="space-y-2 mb-3">
+                                {exp.responsibilities.map((resp, rIndex) => (
+                                  <li
+                                    key={rIndex}
+                                    className="text-sm flex items-center bg-graphite-bg px-3 py-2 rounded-lg border border-black/[0.08]"
                                   >
-                                    <span className="mr-2 text-blue-500">•</span>{resp}
-                                    <Button 
-                                      variant="ghost" 
-                                      size="icon" 
-                                      className="h-6 w-6 ml-auto text-red-400 hover:text-red-600 hover:bg-red-50" 
+                                    <span className="mr-2 text-cobalt-ink">•</span>
+                                    <span className="flex-1">{resp}</span>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7 text-graphite-muted hover:text-destructive"
                                       onClick={() => removeResponsibility(index, rIndex)}
                                     >
-                                      <Trash2 size={14} />
+                                      <Trash2 size={14} strokeWidth={1.5} />
                                     </Button>
-                                  </motion.li>
+                                  </li>
                                 ))}
                               </ul>
                             )}
@@ -728,315 +665,344 @@ const ResumeBuilder = () => {
                                 id={`responsibilities-${index}`}
                                 value={respInput}
                                 onChange={(e) => setRespInput(e.target.value)}
-                                placeholder="Developed a feature that increased user engagement by 20%..."
-                                className="flex-grow border-gray-300 focus:border-blue-400"
+                                placeholder="Add a bullet describing scope and outcome"
+                                className="flex-grow"
                                 onKeyDown={(e) => {
-                                  if (e.key === 'Enter' && respInput.trim()) {
+                                  if (e.key === "Enter" && respInput.trim()) {
                                     e.preventDefault();
                                     addResponsibility(index);
                                   }
                                 }}
                               />
-                              <Button 
-                                type="button" 
-                                variant="secondary" 
+                              <Button
+                                type="button"
+                                variant="outline"
                                 onClick={() => addResponsibility(index)}
-                                className="bg-blue-100 hover:bg-blue-200 text-blue-700"
                               >
-                                <Plus className="h-4 w-4 mr-1" /> Add
+                                <Plus size={15} strokeWidth={1.5} />
+                                <span>Add</span>
                               </Button>
                             </div>
                           </div>
                         </CardContent>
                       </Card>
                     ))}
-                    <Button 
-                      variant="outline" 
+
+                    <Button
+                      variant="outline"
                       onClick={addExperienceBlock}
-                      className="border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50 text-gray-600 hover:text-blue-600 w-full py-6"
+                      className="border-dashed border-black/20 w-full h-11"
                     >
-                      <Plus className="mr-2 h-4 w-4" /> Add Another Experience
+                      <Plus size={15} strokeWidth={1.5} />
+                      <span>Add another experience</span>
                     </Button>
-                    <div className="pt-4 flex justify-between">
-                      <Button variant="outline" onClick={handlePrevTab}>
-                        <ChevronLeft className="mr-1 h-4 w-4" /> Previous
+
+                    <div className="pt-2 flex justify-between">
+                      <Button variant="outline" size="sm" onClick={handlePrevTab}>
+                        <ChevronLeft size={15} strokeWidth={1.5} />
+                        <span>Previous</span>
                       </Button>
-                      <Button 
-                        onClick={handleNextTab}
-                        className="bg-blue-600 hover:bg-blue-700"
-                      >
-                        Next: Education <ChevronRight className="ml-1 h-4 w-4" />
+                      <Button onClick={handleNextTab} size="sm">
+                        <span>Next: Education</span>
+                        <ChevronRight size={15} strokeWidth={1.5} />
                       </Button>
                     </div>
                   </TabsContent>
 
-                  <TabsContent value="education" className="p-6 space-y-6">
-                    <div className="space-y-3">
-                      <Label htmlFor="institution" className="text-gray-700">Institution</Label>
+                  <TabsContent value="education" className="p-6 space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="institution">Institution</Label>
                       <Input
                         id="institution"
                         value={userInfo.education[0]?.institution}
-                        onChange={(e) => handleInputChange('education', 'institution', e.target.value, 0)}
+                        onChange={(e) =>
+                          handleInputChange("education", "institution", e.target.value, 0)
+                        }
                         placeholder="University of Technology"
-                        className="border-gray-300 focus:border-blue-400"
                       />
                     </div>
-                    <div className="space-y-3">
-                      <Label htmlFor="degree" className="text-gray-700">Degree</Label>
-                      <Input
-                        id="degree"
-                        value={userInfo.education[0]?.degree}
-                        onChange={(e) => handleInputChange('education', 'degree', e.target.value, 0)}
-                        placeholder="Master of Science"
-                        className="border-gray-300 focus:border-blue-400"
-                      />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="degree">Degree</Label>
+                        <Input
+                          id="degree"
+                          value={userInfo.education[0]?.degree}
+                          onChange={(e) =>
+                            handleInputChange("education", "degree", e.target.value, 0)
+                          }
+                          placeholder="Master of Science"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="fieldOfStudy">Field of study</Label>
+                        <Input
+                          id="fieldOfStudy"
+                          value={userInfo.education[0]?.fieldOfStudy}
+                          onChange={(e) =>
+                            handleInputChange("education", "fieldOfStudy", e.target.value, 0)
+                          }
+                          placeholder="Computer Science"
+                        />
+                      </div>
                     </div>
-                    <div className="space-y-3">
-                      <Label htmlFor="fieldOfStudy" className="text-gray-700">Field of Study</Label>
-                      <Input
-                        id="fieldOfStudy"
-                        value={userInfo.education[0]?.fieldOfStudy}
-                        onChange={(e) => handleInputChange('education', 'fieldOfStudy', e.target.value, 0)}
-                        placeholder="Computer Science"
-                        className="border-gray-300 focus:border-blue-400"
-                      />
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="eduStartDate">Start date</Label>
+                        <Input
+                          id="eduStartDate"
+                          value={userInfo.education[0]?.startDate}
+                          onChange={(e) =>
+                            handleInputChange("education", "startDate", e.target.value, 0)
+                          }
+                          placeholder="YYYY-MM"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="eduEndDate">End date</Label>
+                        <Input
+                          id="eduEndDate"
+                          value={userInfo.education[0]?.endDate}
+                          onChange={(e) =>
+                            handleInputChange("education", "endDate", e.target.value, 0)
+                          }
+                          placeholder="YYYY-MM"
+                        />
+                      </div>
                     </div>
-                    <div className="space-y-3">
-                      <Label htmlFor="startDate" className="text-gray-700">Start Date</Label>
-                      <Input
-                        id="startDate"
-                        value={userInfo.education[0]?.startDate}
-                        onChange={(e) => handleInputChange('education', 'startDate', e.target.value, 0)}
-                        placeholder="YYYY-MM"
-                        className="border-gray-300 focus:border-blue-400"
-                      />
-                    </div>
-                    <div className="space-y-3">
-                      <Label htmlFor="endDate" className="text-gray-700">End Date</Label>
-                      <Input
-                        id="endDate"
-                        value={userInfo.education[0]?.endDate}
-                        onChange={(e) => handleInputChange('education', 'endDate', e.target.value, 0)}
-                        placeholder="YYYY-MM"
-                        className="border-gray-300 focus:border-blue-400"
-                      />
-                    </div>
-                    <div className="space-y-3">
-                      <Label htmlFor="details" className="text-gray-700">Details</Label>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="details">Details</Label>
                       <Textarea
                         id="details"
-                        value={userInfo.education[0]?.details?.join('\n') || ''}
-                        onChange={(e) => handleInputChange('education', 'details', e.target.value.split('\n'), 0)}
-                        placeholder="Thesis on Machine Learning applications in web development"
+                        value={userInfo.education[0]?.details?.join("\n") || ""}
+                        onChange={(e) =>
+                          handleInputChange("education", "details", e.target.value.split("\n"), 0)
+                        }
+                        placeholder="Coursework, honors, or GPA"
                         rows={3}
-                        className="border-gray-300 focus:border-blue-400"
                       />
                     </div>
-                    <div className="pt-4 flex justify-between">
-                      <Button variant="outline" onClick={handlePrevTab}>
-                        <ChevronLeft className="mr-1 h-4 w-4" /> Previous
+                    <div className="pt-2 flex justify-between">
+                      <Button variant="outline" size="sm" onClick={handlePrevTab}>
+                        <ChevronLeft size={15} strokeWidth={1.5} />
+                        <span>Previous</span>
                       </Button>
-                      <Button 
-                        onClick={handleNextTab}
-                        className="bg-blue-600 hover:bg-blue-700"
-                      >
-                        Next: Skills <ChevronRight className="ml-1 h-4 w-4" />
+                      <Button onClick={handleNextTab} size="sm">
+                        <span>Next: Skills</span>
+                        <ChevronRight size={15} strokeWidth={1.5} />
                       </Button>
                     </div>
                   </TabsContent>
 
-                  <TabsContent value="skills" className="p-6 space-y-6">
+                  <TabsContent value="skills" className="p-6 space-y-5">
                     {userInfo.skills.map((skillSet, index) => (
-                      <Card key={index} className="p-0 border border-gray-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
-                        <div className="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
-                        <CardHeader className="p-4 bg-gray-50">
+                      <Card key={index} className="overflow-hidden">
+                        <CardHeader className="p-4 bg-graphite-bg border-b border-black/[0.08]">
                           <div className="flex justify-between items-center">
-                            <CardTitle className="text-base font-medium flex items-center">
-                              <FileText className="h-4 w-4 mr-2 text-blue-500" />
-                              Skill Category {index + 1}
+                            <CardTitle className="text-sm font-medium flex items-center gap-2">
+                              <FileText size={15} strokeWidth={1.5} className="text-graphite-secondary" />
+                              <span>Skill category {index + 1}</span>
                               {skillSet.items.length > 0 ? (
-                                <Badge variant="secondary" className="ml-2 bg-green-50 text-green-600 border-0">
-                                  <CheckCircle className="h-3 w-3 mr-1" /> Complete
-                                </Badge>
+                                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-700">
+                                  <CheckCircle size={12} strokeWidth={1.5} /> Complete
+                                </span>
                               ) : (
-                                <Badge variant="outline" className="ml-2 text-amber-600 bg-amber-50 border-amber-200">Required</Badge>
+                                <span className="font-mono text-[11px] text-amber-700">Required</span>
                               )}
                             </CardTitle>
                             {userInfo.skills.length > 1 && (
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                                onClick={() => removeSkill(index, 0)}
+                                className="text-destructive hover:text-destructive h-8"
+                                onClick={() => removeSkillSet(index)}
                               >
-                                <Trash2 size={14} className="mr-1" /> Remove
+                                <Trash2 size={14} strokeWidth={1.5} />
+                                <span>Remove</span>
                               </Button>
                             )}
                           </div>
                         </CardHeader>
                         <CardContent className="p-4 space-y-4">
-                          <div className="space-y-2">
-                            <Label htmlFor={`category-${index}`} className="text-gray-700">Category</Label>
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`category-${index}`}>Category</Label>
                             <Input
                               id={`category-${index}`}
                               value={skillSet.category}
-                              onChange={(e) => handleInputChange('skills', 'category', e.target.value, index)}
-                              placeholder="e.g., Programming Languages, Software, Soft Skills"
-                              className="border-gray-300 focus:border-blue-400"
+                              onChange={(e) =>
+                                handleInputChange("skills", "category", e.target.value, index)
+                              }
+                              placeholder="Languages, Frameworks, Tools"
                             />
                           </div>
-                          <div className="space-y-2">
-                            <Label htmlFor={`skills-${index}`} className="text-gray-700">Skills</Label>
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`skills-${index}`}>Skills (one per line)</Label>
                             <Textarea
                               id={`skills-${index}`}
-                              value={skillSet.items.join('\n') || ''}
-                              onChange={(e) => handleInputChange('skills', 'items', e.target.value.split('\n'), index)}
-                              placeholder="JavaScript, Python, React"
+                              value={skillSet.items.join("\n") || ""}
+                              onChange={(e) =>
+                                handleInputChange(
+                                  "skills",
+                                  "items",
+                                  e.target.value.split("\n"),
+                                  index
+                                )
+                              }
+                              placeholder="TypeScript&#10;React&#10;Node.js"
                               rows={3}
-                              className="border-gray-300 focus:border-blue-400"
                             />
                           </div>
                         </CardContent>
                       </Card>
                     ))}
-                    <Button 
-                      variant="outline" 
+                    <Button
+                      variant="outline"
                       onClick={addSkillCategory}
-                      className="border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50 text-gray-600 hover:text-blue-600 w-full py-6"
+                      className="border-dashed border-black/20 w-full h-11"
                     >
-                      <Plus className="mr-2 h-4 w-4" /> Add Another Skill Category
+                      <Plus size={15} strokeWidth={1.5} />
+                      <span>Add another skill category</span>
                     </Button>
-                    <div className="pt-4 flex justify-between">
-                      <Button variant="outline" onClick={handlePrevTab}>
-                        <ChevronLeft className="mr-1 h-4 w-4" /> Previous
+                    <div className="pt-2 flex justify-between">
+                      <Button variant="outline" size="sm" onClick={handlePrevTab}>
+                        <ChevronLeft size={15} strokeWidth={1.5} />
+                        <span>Previous</span>
                       </Button>
-                      <Button 
-                        onClick={handleNextTab}
-                        className="bg-blue-600 hover:bg-blue-700"
-                      >
-                        Next: Projects <ChevronRight className="ml-1 h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TabsContent>
-
-                  <TabsContent value="projects" className="p-6 space-y-6">
-                    <div className="space-y-3">
-                      <Label htmlFor="name" className="text-gray-700">Project Name</Label>
-                      <Input
-                        id="name"
-                        value={userInfo.projects?.[0]?.name || ''}
-                        onChange={(e) => handleInputChange('projects', 'name', e.target.value, 0)}
-                        placeholder="E-commerce Platform"
-                        className="border-gray-300 focus:border-blue-400"
-                      />
-                    </div>
-                    <div className="space-y-3">
-                      <Label htmlFor="description" className="text-gray-700">Project Description</Label>
-                      <Textarea
-                        id="description"
-                        value={userInfo.projects?.[0]?.description || ''}
-                        onChange={(e) => handleInputChange('projects', 'description', e.target.value, 0)}
-                        placeholder="Developed a full-stack e-commerce platform with features like product listings, shopping cart, user authentication, and payment gateway integration."
-                        rows={3}
-                        className="border-gray-300 focus:border-blue-400"
-                      />
-                    </div>
-                    <div className="space-y-3">
-                      <Label htmlFor="technologies" className="text-gray-700">Technologies Used</Label>
-                      <Textarea
-                        id="technologies"
-                        value={userInfo.projects?.[0]?.technologies?.join('\n') || ''}
-                        onChange={(e) => handleInputChange('projects', 'technologies', e.target.value.split('\n'), 0)}
-                        placeholder="JavaScript, Node.js, MongoDB, Stripe API"
-                        rows={3}
-                        className="border-gray-300 focus:border-blue-400"
-                      />
-                    </div>
-                    <div className="space-y-3">
-                      <Label htmlFor="link" className="text-gray-700">Project URL</Label>
-                      <Input
-                        id="link"
-                        value={userInfo.projects?.[0]?.link || ''}
-                        onChange={(e) => handleInputChange('projects', 'link', e.target.value, 0)}
-                        placeholder="github.com/alexjohnson/ecommerce-platform"
-                        className="border-gray-300 focus:border-blue-400"
-                      />
-                    </div>
-                    <div className="pt-4 flex justify-between">
-                      <Button variant="outline" onClick={handlePrevTab}>
-                        <ChevronLeft className="mr-1 h-4 w-4" /> Previous
-                      </Button>
-                      <Button 
-                        onClick={handleNextTab}
-                        className="bg-blue-600 hover:bg-blue-700"
-                      >
-                        Next: Certifications <ChevronRight className="ml-1 h-4 w-4" />
+                      <Button onClick={handleNextTab} size="sm">
+                        <span>Next: Projects</span>
+                        <ChevronRight size={15} strokeWidth={1.5} />
                       </Button>
                     </div>
                   </TabsContent>
 
-                  <TabsContent value="certs" className="p-6 space-y-6">
-                    <div className="space-y-3">
-                      <Label htmlFor="name" className="text-gray-700">Certification Name</Label>
+                  <TabsContent value="projects" className="p-6 space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="project-name">Project name</Label>
                       <Input
-                        id="name"
-                        value={userInfo.certifications?.[0]?.name || ''}
-                        onChange={(e) => handleInputChange('certifications', 'name', e.target.value, 0)}
-                        placeholder="AWS Certified Solutions Architect - Associate"
-                        className="border-gray-300 focus:border-blue-400"
+                        id="project-name"
+                        value={userInfo.projects?.[0]?.name || ""}
+                        onChange={(e) => handleInputChange("projects", "name", e.target.value, 0)}
+                        placeholder="Commerce Storefront"
                       />
                     </div>
-                    <div className="space-y-3">
-                      <Label htmlFor="issuingOrganization" className="text-gray-700">Issuing Organization</Label>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="project-description">Project description</Label>
+                      <Textarea
+                        id="project-description"
+                        value={userInfo.projects?.[0]?.description || ""}
+                        onChange={(e) =>
+                          handleInputChange("projects", "description", e.target.value, 0)
+                        }
+                        placeholder="Full-stack web application with..."
+                        rows={3}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="project-technologies">Technologies used (one per line)</Label>
+                      <Textarea
+                        id="project-technologies"
+                        value={userInfo.projects?.[0]?.technologies?.join("\n") || ""}
+                        onChange={(e) =>
+                          handleInputChange(
+                            "projects",
+                            "technologies",
+                            e.target.value.split("\n"),
+                            0
+                          )
+                        }
+                        placeholder="TypeScript&#10;React&#10;PostgreSQL"
+                        rows={3}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="project-link">Project URL</Label>
+                      <Input
+                        id="project-link"
+                        value={userInfo.projects?.[0]?.link || ""}
+                        onChange={(e) => handleInputChange("projects", "link", e.target.value, 0)}
+                        placeholder="github.com/username/project"
+                      />
+                    </div>
+                    <div className="pt-2 flex justify-between">
+                      <Button variant="outline" size="sm" onClick={handlePrevTab}>
+                        <ChevronLeft size={15} strokeWidth={1.5} />
+                        <span>Previous</span>
+                      </Button>
+                      <Button onClick={handleNextTab} size="sm">
+                        <span>Next: Certifications</span>
+                        <ChevronRight size={15} strokeWidth={1.5} />
+                      </Button>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="certs" className="p-6 space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="cert-name">Certification name</Label>
+                      <Input
+                        id="cert-name"
+                        value={userInfo.certifications?.[0]?.name || ""}
+                        onChange={(e) =>
+                          handleInputChange("certifications", "name", e.target.value, 0)
+                        }
+                        placeholder="AWS Certified Solutions Architect"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="issuingOrganization">Issuing organization</Label>
                       <Input
                         id="issuingOrganization"
-                        value={userInfo.certifications?.[0]?.issuingOrganization || ''}
-                        onChange={(e) => handleInputChange('certifications', 'issuingOrganization', e.target.value, 0)}
+                        value={userInfo.certifications?.[0]?.issuingOrganization || ""}
+                        onChange={(e) =>
+                          handleInputChange(
+                            "certifications",
+                            "issuingOrganization",
+                            e.target.value,
+                            0
+                          )
+                        }
                         placeholder="Amazon Web Services"
-                        className="border-gray-300 focus:border-blue-400"
                       />
                     </div>
-                    <div className="space-y-3">
-                      <Label htmlFor="dateObtained" className="text-gray-700">Date Obtained</Label>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="dateObtained">Date obtained</Label>
                       <Input
                         id="dateObtained"
-                        value={userInfo.certifications?.[0]?.dateObtained || ''}
-                        onChange={(e) => handleInputChange('certifications', 'dateObtained', e.target.value, 0)}
+                        value={userInfo.certifications?.[0]?.dateObtained || ""}
+                        onChange={(e) =>
+                          handleInputChange("certifications", "dateObtained", e.target.value, 0)
+                        }
                         placeholder="2022-08-10"
-                        className="border-gray-300 focus:border-blue-400"
                       />
                     </div>
-                    <div className="pt-4 flex justify-between">
-                      <Button variant="outline" onClick={handlePrevTab}>
-                        <ChevronLeft className="mr-1 h-4 w-4" /> Previous
+                    <div className="pt-2 flex justify-between">
+                      <Button variant="outline" size="sm" onClick={handlePrevTab}>
+                        <ChevronLeft size={15} strokeWidth={1.5} />
+                        <span>Previous</span>
                       </Button>
-                      <Button 
-                        onClick={handleNextTab}
-                        className="bg-blue-600 hover:bg-blue-700"
-                      >
-                        Next: Projects <ChevronRight className="ml-1 h-4 w-4" />
+                      <Button onClick={generateResumeContent} disabled={isGenerating} size="sm">
+                        {isGenerating ? (
+                          <>
+                            <CircleDashed size={15} strokeWidth={1.5} className="animate-spin" />
+                            <span>Generating</span>
+                          </>
+                        ) : (
+                          <span>Generate resume</span>
+                        )}
                       </Button>
                     </div>
                   </TabsContent>
                 </Tabs>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
         ) : (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5 }}
-            className="lg:col-span-2 space-y-6"
-          >
-            <Card className="overflow-hidden border-gray-200 shadow-lg">
-              <CardHeader className="bg-gradient-to-r from-blue-500 to-purple-600 text-white border-b">
-                <CardTitle className="flex items-center">
-                  <FileText className="h-5 w-5 mr-2" /> Generated Resume
+          <div className="lg:col-span-2">
+            <Card className="overflow-hidden">
+              <CardHeader className="border-b border-black/[0.08]">
+                <CardTitle className="flex items-center gap-2 text-base font-medium">
+                  <FileText size={16} strokeWidth={1.5} className="text-graphite-secondary" />
+                  <span>Generated resume</span>
                 </CardTitle>
-                <CardDescription className="text-blue-100">
-                  Review your AI-generated resume content below
-                </CardDescription>
+                <CardDescription>Review your formatted resume text below</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
                 <ScrollArea className="h-[60vh] w-full p-6 font-mono text-sm leading-relaxed">
@@ -1044,79 +1010,66 @@ const ResumeBuilder = () => {
                 </ScrollArea>
               </CardContent>
             </Card>
-          </motion.div>
+          </div>
         )}
 
-        <motion.div 
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5, delay: 0.4 }}
-          className="lg:col-span-1 space-y-6"
-        >
-          <Card className="overflow-hidden border-gray-200 shadow-lg">
-            <CardHeader className="bg-gradient-to-r from-gray-50 to-slate-50 border-b">
-              <CardTitle className="text-gray-800">Actions</CardTitle>
+        <div className="lg:col-span-1 space-y-6">
+          <Card>
+            <CardHeader className="border-b border-black/[0.08] py-4">
+              <CardTitle className="text-base font-medium">Export</CardTitle>
             </CardHeader>
-            <CardContent className="p-4">
-              <div className="flex flex-col space-y-3">
-                {generatedText ? (
-                  <>
-                    <Button 
-                      onClick={downloadResume}
-                      className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white"
-                    >
-                      <Download className="mr-2 h-4 w-4" /> Download PDF
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setGeneratedText(null);
-                        setGeneratedResumeId(null);
-                      }}
-                      className="border-gray-300 text-gray-700 hover:bg-gray-50"
-                    >
-                      <RefreshCw className="mr-2 h-4 w-4" /> Edit Information
-                    </Button>
-                  </>
-                ) : (
-                  <div className="text-center py-4 text-gray-500 italic">
-                    Generate your resume to see download options
-                  </div>
-                )}
-              </div>
+            <CardContent className="p-5">
+              {generatedText ? (
+                <div className="flex flex-col gap-2.5">
+                  <Button onClick={downloadResume} className="w-full">
+                    <Download size={15} strokeWidth={1.5} />
+                    <span>Download PDF</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setGeneratedText(null);
+                      setGeneratedResumeId(null);
+                    }}
+                    className="w-full"
+                  >
+                    <RefreshCw size={15} strokeWidth={1.5} />
+                    <span>Edit information</span>
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-sm text-graphite-muted">
+                  Generate your resume to enable PDF export.
+                </p>
+              )}
             </CardContent>
           </Card>
 
-          <Card className="overflow-hidden border-gray-200 shadow-lg">
-            <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-100 border-b">
-              <CardTitle className="text-blue-800 text-base">Resume Writing Tips</CardTitle>
+          <Card>
+            <CardHeader className="border-b border-black/[0.08] py-4">
+              <CardTitle className="text-base font-medium">Writing guidelines</CardTitle>
             </CardHeader>
-            <CardContent className="p-4">
-              <ul className="space-y-3 text-sm text-gray-600">
-                <li className="flex items-start">
-                  <CheckCircle className="h-4 w-4 mr-2 text-green-500 mt-0.5 flex-shrink-0" />
-                  <span>Use action verbs like "achieved," "implemented," and "led" to describe your experience</span>
-                </li>
-                <li className="flex items-start">
-                  <CheckCircle className="h-4 w-4 mr-2 text-green-500 mt-0.5 flex-shrink-0" />
-                  <span>Quantify achievements with numbers when possible (e.g., "Increased sales by 20%")</span>
-                </li>
-                <li className="flex items-start">
-                  <CheckCircle className="h-4 w-4 mr-2 text-green-500 mt-0.5 flex-shrink-0" />
-                  <span>Tailor your resume to match the specific job description you're applying for</span>
-                </li>
-                <li className="flex items-start">
-                  <CheckCircle className="h-4 w-4 mr-2 text-green-500 mt-0.5 flex-shrink-0" />
-                  <span>Focus on your most recent and relevant experience</span>
-                </li>
-                <li className="flex items-start">
-                  <CheckCircle className="h-4 w-4 mr-2 text-green-500 mt-0.5 flex-shrink-0" />
-                  <span>Keep your resume concise and ideally under 2 pages</span>
-                </li>
+            <CardContent className="p-5">
+              <ul className="space-y-3 text-xs text-graphite-secondary leading-relaxed">
+                {[
+                  "Start bullet points with concrete verbs such as Built, Led, or Reduced.",
+                  "Include scope or measured outcomes when available.",
+                  "Match skill names to the terminology in target job postings.",
+                  "Keep experience concise and prioritize recent work.",
+                ].map((tip) => (
+                  <li key={tip} className="flex items-start gap-2">
+                    <CheckCircle
+                      size={14}
+                      strokeWidth={1.5}
+                      className="text-emerald-700 mt-0.5 shrink-0"
+                    />
+                    <span>{tip}</span>
+                  </li>
+                ))}
               </ul>
             </CardContent>
           </Card>
-        </motion.div>
+        </div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
-
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useNavigate } from "react-router-dom";
 
 const Auth = () => {
@@ -11,60 +12,49 @@ const Auth = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-
-    // Simulate successful login/signup
-    // Real implementation would connect to backend or auth provider
-    console.log((isLogin ? "Login" : "Signup") + " attempted with:", email, password);
-    // Navigate to dashboard on success
     navigate("/dashboard");
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-50 px-4">
-      <div className="max-w-md w-full bg-white rounded-lg shadow-md p-8">
-        <h2 className="text-3xl font-bold mb-6 text-center">
-          {isLogin ? "Login" : "Sign Up"}
-        </h2>
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <label htmlFor="email" className="block mb-1 font-medium text-gray-700">
-              Email address
-            </label>
-            <input
+    <div className="flex items-center justify-center min-h-screen bg-graphite-bg px-4">
+      <div className="max-w-md w-full bg-card border border-black/[0.08] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-8">
+        <h1 className="text-2xl font-medium tracking-tight mb-6 text-foreground">
+          {isLogin ? "Sign in" : "Create account"}
+        </h1>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="email">Email address</Label>
+            <Input
               id="email"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-theme-blue"
             />
           </div>
-          <div>
-            <label htmlFor="password" className="block mb-1 font-medium text-gray-700">
-              Password
-            </label>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor="password">Password</Label>
+            <Input
               id="password"
               type="password"
               required
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-theme-blue"
             />
           </div>
-          <Button type="submit" className="w-full">
-            {isLogin ? "Login" : "Sign Up"}
+          <Button type="submit" className="w-full h-10">
+            {isLogin ? "Sign in" : "Create account"}
           </Button>
         </form>
-        <p className="mt-4 text-center text-gray-600">
+        <p className="mt-5 text-center text-sm text-muted-foreground">
           {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
           <button
-            className="text-theme-blue font-semibold hover:underline"
+            className="text-cobalt-ink font-medium hover:underline"
             onClick={() => setIsLogin(!isLogin)}
             type="button"
           >
-            {isLogin ? "Sign Up" : "Login"}
+            {isLogin ? "Sign up" : "Sign in"}
           </button>
         </p>
       </div>
@@ -73,4 +63,3 @@ const Auth = () => {
 };
 
 export default Auth;
-

@@ -1,5 +1,4 @@
-
-import { ReactNode } from 'react';
+import { ReactNode } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface FeatureCardProps {
@@ -10,15 +9,15 @@ interface FeatureCardProps {
 
 export function FeatureCard({ icon, title, description }: FeatureCardProps) {
   return (
-    <Card className="card-hover border-t-4 border-t-theme-blue">
+    <Card className="border border-black/[0.08] bg-card transition-colors duration-150 hover:border-black/15">
       <CardHeader className="pb-2">
-        <div className="mb-4 text-theme-blue w-12 h-12 flex items-center justify-center rounded-full bg-blue-50">
+        <div className="mb-3 text-graphite-secondary w-9 h-9 flex items-center justify-center rounded-lg bg-graphite-raised border border-black/[0.06]">
           {icon}
         </div>
-        <CardTitle className="text-xl">{title}</CardTitle>
+        <CardTitle className="text-lg font-medium">{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <CardDescription className="text-base">{description}</CardDescription>
+        <CardDescription className="text-sm leading-relaxed">{description}</CardDescription>
       </CardContent>
     </Card>
   );
