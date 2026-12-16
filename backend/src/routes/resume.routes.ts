@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { authenticateToken, optionalAuthenticateToken } from '../middleware/auth.middleware';
-import { resumeAnalyzeLimiter, resumeReadLimiter, resumeUploadLimiter } from '../middleware/rateLimit.middleware';
+import {
+    resumeAnalyzeLimiter,
+    resumeReadLimiter,
+    resumeUploadByokLimiter,
+    resumeUploadLimiter,
+} from '../middleware/rateLimit.middleware';
 // Import controller and multer config
 import { uploadResume, analyzeResume, getUploadedResumes, getAnalyzeLimitStatus } from '../controllers/resume.controller';
 import upload from '../config/multer.config'; // Import the configured multer instance
@@ -26,6 +31,7 @@ router.get(
 router.post(
     '/upload',
     resumeUploadLimiter,
+    resumeUploadByokLimiter,
     optionalAuthenticateToken,
     upload.single('resumeFile'), // Handle single file upload named 'resumeFile'
     uploadResume // Process the uploaded file

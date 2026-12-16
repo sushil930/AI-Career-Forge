@@ -1,5 +1,6 @@
 import dns from 'node:dns/promises';
-import type { Request } from 'express';
+import express, { type Request } from 'express';
+import request from 'supertest';
 import { GoogleGenAI } from '@google/genai';
 import {
     isValidProviderId,
@@ -14,6 +15,12 @@ import {
     scrubApiKey,
     verifyByokConfig,
 } from '../services/llm.service';
+import {
+    hasUserApiKeyHeader,
+    getResumeAnalyzeRateStatus,
+    resumeAnalyzeLimiter,
+} from '../middleware/rateLimit.middleware';
+import aiRoutes from '../routes/ai.routes';
 
 const mockGenerateContent = jest.fn();
 
@@ -389,5 +396,161 @@ describe('Task 2: llm.service provider adapters and verify probe', () => {
             status: 504,
             code: 'PROVIDER_TIMEOUT',
         });
+    });
+});
+
+describe('Task 3: rate-limit bypass and POST /api/ai/verify', () => {
+    const originalFetch = global.fetch;
+    let mockFetch: jest.Mock;
+
+    beforeEach(() => {
+        mockFetch = jest.fn();
+        global.fetch = mockFetch as unknown as typeof fetch;
+        mockedLookup.mockReset();
+        mockedLookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+    });
+
+    afterEach(() => {
+        global.fetch = originalFetch;
+    });
+
+    it('hasUserApiKeyHeader ignores absent or whitespace-only headers', () => {
+        expect(hasUserApiKeyHeader(makeMockRequest({}))).toBe(false);
+        expect(hasUserApiKeyHeader(makeMockRequest({ 'x-ai-api-key': '   ' }))).toBe(false);
+        expect(hasUserApiKeyHeader(makeMockRequest({ 'x-ai-api-key': 'sk-12345678' }))).toBe(true);
+    });
+
+    it('getResumeAnalyzeRateStatus returns bypassed BYOK status or server quota', async () => {
+        const byokStatus = await getResumeAnalyzeRateStatus(
+            makeMockRequest({ 'x-ai-api-key': 'sk-12345678' })
+        );
+        expect(byokStatus).toEqual({
+            mode: 'byok',
+            bypassed: true,
+            limit: null,
+            remaining: null,
+            used: 0,
+            resetSeconds: null,
+            resetAt: null,
+        });
+
+        const serverReq = {
+            ...makeMockRequest({}),
+            ip: '203.0.113.10',
+            socket: { remoteAddress: '203.0.113.10' },
+        } as unknown as Request;
+        const serverStatus = await getResumeAnalyzeRateStatus(serverReq);
+        expect(serverStatus.mode).toBe('server');
+        expect(serverStatus.bypassed).toBe(false);
+        expect(serverStatus.limit).toBe(10);
+    });
+
+    it('skips resumeAnalyzeLimiter only for non-empty x-ai-api-key headers', async () => {
+        const app = express();
+        app.set('trust proxy', 1);
+        app.post('/test-analyze', resumeAnalyzeLimiter, (_req, res) => {
+            res.status(200).json({ ok: true });
+        });
+
+        for (let i = 0; i < 12; i += 1) {
+            const byokRes = await request(app)
+                .post('/test-analyze')
+                .set('X-Forwarded-For', '198.51.100.25')
+                .set('x-ai-api-key', 'sk-test-12345678');
+            expect(byokRes.status).toBe(200);
+        }
+
+        for (let i = 0; i < 10; i += 1) {
+            const res = await request(app)
+                .post('/test-analyze')
+                .set('X-Forwarded-For', '198.51.100.25')
+                .set('x-ai-api-key', '   ');
+            expect(res.status).toBe(200);
+        }
+
+        const blocked = await request(app)
+            .post('/test-analyze')
+            .set('X-Forwarded-For', '198.51.100.25');
+        expect(blocked.status).toBe(429);
+    });
+
+    it('POST /api/ai/verify returns 200 ok:true on valid JSON probe', async () => {
+        mockFetch.mockResolvedValue(
+            makeJsonResponse(200, {
+                choices: [{ message: { content: '{"ok":true,"supported":true}' } }],
+            })
+        );
+
+        const app = express();
+        app.use(express.json());
+        app.use('/api/ai', aiRoutes);
+
+        const res = await request(app).post('/api/ai/verify').send({
+            provider: 'openai',
+            apiKey: 'sk-verify-123456',
+            model: 'gpt-4o-mini',
+        });
+
+        expect(res.status).toBe(200);
+        expect(res.body.ok).toBe(true);
+        expect(res.body.checks.auth.passed).toBe(true);
+        expect(res.body.checks.modelAndQuota.passed).toBe(true);
+        expect(res.body.checks.jsonAnalysis.passed).toBe(true);
+    });
+
+    it('POST /api/ai/verify returns 200 ok:false when model emits non-JSON text', async () => {
+        mockFetch.mockResolvedValue(
+            makeJsonResponse(200, {
+                choices: [{ message: { content: 'Not JSON at all' } }],
+            })
+        );
+
+        const app = express();
+        app.use(express.json());
+        app.use('/api/ai', aiRoutes);
+
+        const res = await request(app).post('/api/ai/verify').send({
+            provider: 'openai',
+            apiKey: 'sk-verify-123456',
+            model: 'gpt-4o-mini',
+        });
+
+        expect(res.status).toBe(200);
+        expect(res.body.ok).toBe(false);
+        expect(res.body.jsonMode).toBe('failed');
+        expect(res.body.checks.auth.passed).toBe(true);
+        expect(res.body.checks.jsonAnalysis.passed).toBe(false);
+    });
+
+    it('POST /api/ai/verify returns 422 (never 401) on rejected API key with auth check failed', async () => {
+        mockFetch.mockResolvedValue(
+            makeJsonResponse(401, { error: { message: 'Invalid key sk-bad-999999' } })
+        );
+
+        const app = express();
+        app.use(express.json());
+        app.use('/api/ai', aiRoutes);
+
+        const res = await request(app).post('/api/ai/verify').send({
+            provider: 'openai',
+            apiKey: 'sk-bad-999999',
+            model: 'gpt-4o-mini',
+        });
+
+        expect(res.status).toBe(422);
+        expect(res.body.code).toBe('INVALID_API_KEY');
+        expect(res.body.checks.auth.passed).toBe(false);
+        expect(JSON.stringify(res.body)).not.toContain('sk-bad-999999');
+    });
+
+    it('POST /api/ai/verify returns 400 INVALID_BYOK_CONFIG when key is omitted', async () => {
+        const app = express();
+        app.use(express.json());
+        app.use('/api/ai', aiRoutes);
+
+        const res = await request(app).post('/api/ai/verify').send({ provider: 'openai' });
+
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('INVALID_BYOK_CONFIG');
     });
 });
