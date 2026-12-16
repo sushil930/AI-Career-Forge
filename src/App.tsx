@@ -18,6 +18,7 @@ import DashboardHome from "./pages/dashboard/DashboardHome";
 import CoverLetterGenerator from "./pages/dashboard/CoverLetterGenerator";
 import HelpAndTips from "./pages/dashboard/HelpAndTips";
 import PageRefresh from "./components/PageRefresh";
+import { ByokProvider } from "./context/ByokContext";
 
 const queryClient = new QueryClient();
 
@@ -27,8 +28,9 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <PageRefresh />
-        <Routes>
+        <ByokProvider>
+          <PageRefresh />
+          <Routes>
           {/* Main site routes */}
           <Route
             path="/"
@@ -125,6 +127,7 @@ const App = () => (
           {/* 404 route */}
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </ByokProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

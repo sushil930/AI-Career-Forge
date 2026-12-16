@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { readStoredByokConfig } from './aiProviders';
 
 // Retrieve the API base URL from environment variables.
 // When deployed together on Vercel Services, leave VITE_API_BASE_URL unset to use same-origin /api routes.
@@ -24,6 +25,24 @@ apiClient.interceptors.request.use(
     } else {
       console.log('[API Interceptor] No token found in localStorage.');
     }
+
+    const requestUrl = config.url || '';
+    const isVerifyRequest = requestUrl.endsWith('/api/ai/verify');
+    if (!isVerifyRequest) {
+      const byok = readStoredByokConfig();
+      const trimmedKey = byok?.apiKey.trim();
+      if (byok?.enabled && trimmedKey) {
+        config.headers['x-ai-provider'] = byok.provider;
+        config.headers['x-ai-api-key'] = trimmedKey;
+        if (byok.model.trim()) {
+          config.headers['x-ai-model'] = byok.model.trim();
+        }
+        if (byok.provider === 'custom' && byok.baseUrl?.trim()) {
+          config.headers['x-ai-base-url'] = byok.baseUrl.trim();
+        }
+      }
+    }
+
     return config;
   },
   (error) => {
