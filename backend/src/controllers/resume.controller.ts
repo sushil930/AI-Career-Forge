@@ -21,7 +21,13 @@ interface ResumeAnalysisResult {
 import pdfParse from 'pdf-parse';
 import mammoth from 'mammoth';
 import { Resume } from '../models/resume.model';
-import { generateGeminiText, isInvalidGeminiKeyError, parseGeminiJson } from '../services/gemini.service';
+import { isInvalidGeminiKeyError } from '../services/gemini.service';
+import {
+    extractByokConfig,
+    generateText,
+    handleLlmControllerError,
+    parseAiJson,
+} from '../services/llm.service';
 import { getResumeAnalyzeRateStatus } from '../middleware/rateLimit.middleware';
 // Import initialized db from config
 import { db } from '../config/firebase.config';
@@ -149,30 +155,38 @@ export const analyzeResume = async (req: CustomRequest, res: Response): Promise<
           JSON Response:
         `;
 
-        // --- Call Gemini API ---
-        const aiTextResponse = await generateGeminiText(prompt, {
+        // --- Call AI Provider ---
+        const byokConfig = await extractByokConfig(req);
+        const aiTextResponse = await generateText(prompt, {
             temperature: 0.2,
             maxOutputTokens: 4096,
             responseMimeType: 'application/json',
-        });
+        }, byokConfig);
 
-        console.log(`[analyze]: Received raw response from Gemini for resume ${resumeId}.`);
+        console.log(`[analyze]: Received raw response from AI provider (${byokConfig?.provider ?? 'server-gemini'}) for resume ${resumeId}.`);
 
-        // --- Parse Gemini Response ---
+        // --- Parse AI Response ---
         let analysisResult: ResumeAnalysisResult = {};
         try {
-            analysisResult = parseGeminiJson<ResumeAnalysisResult>(
+            analysisResult = parseAiJson<ResumeAnalysisResult>(
                 aiTextResponse,
                 'Failed to parse AI analysis response as JSON.'
             );
-            console.log(`[analyze]: Successfully parsed JSON from Gemini response for resume ${resumeId}.`);
+            console.log(`[analyze]: Successfully parsed JSON from AI response for resume ${resumeId}.`);
 
             // TODO: Add validation for the structure of analysisResult (ensure required keys exist)
 
         } catch (parseError: unknown) {
             if (parseError instanceof Error) {
-                console.error(`[analyze]: Error parsing Gemini response for resume ${resumeId}:`, parseError.message);
-                // Log the raw response for debugging
+                console.error(`[analyze]: Error parsing AI response for resume ${resumeId}:`, parseError.message);
+                if (byokConfig) {
+                    res.status(502).json({
+                        message: 'Your selected model did not return valid JSON for resume analysis. Try another model or re-verify your key.',
+                        code: 'INVALID_JSON_OUTPUT',
+                        provider: byokConfig.provider,
+                    });
+                    return;
+                }
                 console.error(`[analyze]: Raw AI response: ${aiTextResponse}`);
                 res.status(500).json({ message: 'Failed to parse AI analysis response', error: parseError.message });
                 return;
@@ -198,6 +212,9 @@ export const analyzeResume = async (req: CustomRequest, res: Response): Promise<
         });
 
     } catch (error: unknown) {
+        if (handleLlmControllerError(res, error, `[analyze:${req.params.resumeId}]`)) {
+            return;
+        }
         if (error instanceof Error) {
             console.error(`[analyze]: Error during resume analysis for resume ${req.params.resumeId}:`, error.message);
             if (isInvalidGeminiKeyError(error)) {

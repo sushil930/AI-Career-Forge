@@ -14,7 +14,13 @@ interface AnalysisResult {
     // Add other properties as they become clear from AI response structure
 }
 import admin from 'firebase-admin';
-import { generateGeminiText, isInvalidGeminiKeyError, parseGeminiJson } from '../services/gemini.service';
+import { isInvalidGeminiKeyError } from '../services/gemini.service';
+import {
+    extractByokConfig,
+    generateText,
+    handleLlmControllerError,
+    parseAiJson,
+} from '../services/llm.service';
 import { Resume } from '../models/resume.model'; // To potentially fetch resume by ID
 // Import initialized db from config
 import { db } from '../config/firebase.config';
@@ -135,25 +141,34 @@ export const matchResumeToJob = async (req: CustomRequest, res: Response): Promi
           JSON Response:
         `;
 
-        // --- Call Gemini API ---
-        console.log(`[match]: Sending comparison prompt to Gemini for user ${userId}. Prompt length (approx): ${prompt.length}`);
-        const aiTextResponse = await generateGeminiText(prompt, {
+        // --- Call AI Provider ---
+        const byokConfig = await extractByokConfig(req);
+        console.log(`[match]: Sending comparison prompt to ${byokConfig?.provider ?? 'server-gemini'} for user ${userId}. Prompt length (approx): ${prompt.length}`);
+        const aiTextResponse = await generateText(prompt, {
             temperature: 0.3,
             responseMimeType: 'application/json',
-        });
-        console.log(`[match]: Received raw comparison response from Gemini for user ${userId}. Length: ${aiTextResponse.length}`);
+        }, byokConfig);
+        console.log(`[match]: Received raw comparison response for user ${userId}. Length: ${aiTextResponse.length}`);
 
-        // --- Parse Gemini Response ---
+        // --- Parse AI Response ---
         let analysisResult: AnalysisResult = {};
         try {
-            analysisResult = parseGeminiJson<AnalysisResult>(
+            analysisResult = parseAiJson<AnalysisResult>(
                 aiTextResponse,
                 'Failed to parse AI matching response as JSON.'
             );
-            console.log(`[match]: Successfully parsed JSON from Gemini comparison response.`);
+            console.log(`[match]: Successfully parsed JSON from AI comparison response.`);
         } catch (parseError: unknown) {
             if (parseError instanceof Error) {
-                console.error(`[match]: Error parsing Gemini comparison response for user ${userId}:`, parseError.message);
+                console.error(`[match]: Error parsing AI comparison response for user ${userId}:`, parseError.message);
+                if (byokConfig) {
+                    res.status(502).json({
+                        message: 'Your selected model did not return valid JSON for job matching. Try another model or re-verify your key.',
+                        code: 'INVALID_JSON_OUTPUT',
+                        provider: byokConfig.provider,
+                    });
+                    return;
+                }
                 console.error(`[match]: Raw AI comparison response for user ${userId}: ${aiTextResponse}`);
                 res.status(500).json({ message: 'Failed to parse AI matching response', error: parseError.message, rawResponse: aiTextResponse });
             }
@@ -164,6 +179,9 @@ export const matchResumeToJob = async (req: CustomRequest, res: Response): Promi
         res.status(200).json({ message: 'Resume matched to job description successfully', analysis: analysisResult });
 
     } catch (error: unknown) {
+        if (handleLlmControllerError(res, error, '[match]')) {
+            return;
+        }
         if (error instanceof Error) {
             console.error("[match]: Resume-Job matching error for user", req.user?.uid, ":", error.message);
             const err = error as { code?: string; status?: string; message: string };

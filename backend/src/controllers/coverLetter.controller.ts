@@ -11,7 +11,12 @@ interface ApiError extends Error {
 import admin from 'firebase-admin';
 import { db } from '../config/firebase.config'; // Import Firestore instance
 import { Resume } from '../models/resume.model'; // Import Resume interface
-import { generateGeminiText, isInvalidGeminiKeyError } from '../services/gemini.service';
+import { isInvalidGeminiKeyError } from '../services/gemini.service';
+import {
+    extractByokConfig,
+    generateText,
+    handleLlmControllerError,
+} from '../services/llm.service';
 
 interface CustomRequest extends Request {
     user?: admin.auth.DecodedIdToken;
@@ -108,11 +113,12 @@ export const generateCoverLetterController = async (req: CustomRequest, res: Res
         console.log(`[CoverLetterGen] Prompt constructed for Gemini. Template: ${selectedTemplate}`);
         
         // 3. Call AI service to generate the cover letter
-        const generatedCoverLetter = await generateGeminiText(prompt, {
+        const byokConfig = await extractByokConfig(req);
+        const generatedCoverLetter = await generateText(prompt, {
             temperature: 0.6,
             topP: 0.95,
             maxOutputTokens: 3072,
-        });
+        }, byokConfig);
         
         if (!generatedCoverLetter || generatedCoverLetter.trim() === '') {
             console.error(`[CoverLetterGen] Gemini returned empty response for user ${userId}, resume ${selectedResume}`);
@@ -129,6 +135,9 @@ export const generateCoverLetterController = async (req: CustomRequest, res: Res
         });
 
     } catch (error: unknown) {
+        if (handleLlmControllerError(res, error, '[CoverLetterGen]')) {
+            return;
+        }
         if (error instanceof Error) {
             console.error(`[CoverLetterGen] Error for user ${req.user?.uid}, resume ${req.body.selectedResume}:`, error.message);
             let errorMessage = 'Failed to generate cover letter due to an internal error.';

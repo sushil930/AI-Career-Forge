@@ -1,6 +1,11 @@
 import { Request, Response } from 'express';
 // import admin from 'firebase-admin'; // Keep for FieldValue
-import { generateGeminiText, isInvalidGeminiKeyError } from '../services/gemini.service';
+import { isInvalidGeminiKeyError } from '../services/gemini.service';
+import {
+    extractByokConfig,
+    generateText,
+    handleLlmControllerError,
+} from '../services/llm.service';
 import { GeneratedResume, ResumeInputData } from '../models/generated-resume.model';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 // Import initialized db from config
@@ -62,12 +67,13 @@ export const generateResume = async (req: CustomRequest, res: Response): Promise
           Generated Resume Text:
         `;
 
-        // --- Call Gemini API ---
-        console.log(`[builder]: Sending prompt to Gemini for user: ${userId}`);
-        const generatedText = await generateGeminiText(prompt, {
+        // --- Call AI Provider ---
+        const byokConfig = await extractByokConfig(req);
+        console.log(`[builder]: Sending prompt to ${byokConfig?.provider ?? 'server-gemini'} for user: ${userId}`);
+        const generatedText = await generateText(prompt, {
             temperature: 0.5,
-        });
-        console.log(`[builder]: Received generated text from Gemini for user: ${userId}`);
+        }, byokConfig);
+        console.log(`[builder]: Received generated text for user: ${userId}`);
 
         // --- Save to Firestore --- 
         const generatedResumeData: Omit<GeneratedResume, 'id'> = {
@@ -85,6 +91,9 @@ export const generateResume = async (req: CustomRequest, res: Response): Promise
         res.status(201).json({ message: 'Resume generated successfully', generatedResumeId: docRef.id, generatedText });
 
     } catch (error: unknown) {
+        if (handleLlmControllerError(res, error, '[builder]')) {
+            return;
+        }
         if (error instanceof Error) {
             console.error("[builder]: Resume generation error:", error.message);
             if (isInvalidGeminiKeyError(error)) {
