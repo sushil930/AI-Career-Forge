@@ -1,4 +1,4 @@
-import { Search, LogOut, HelpCircle } from "lucide-react";
+import { Search, LogOut, HelpCircle, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -12,10 +12,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/context/AuthContext";
+import { useByok } from "@/context/ByokContext";
 import { useNavigate } from "react-router-dom";
 
 export function TopNav() {
   const { user, logout } = useAuth();
+  const { isUsingByok, isVerified, openKeyModal } = useByok();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -62,6 +64,23 @@ export function TopNav() {
       </div>
 
       <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => openKeyModal()}
+          className="h-9 px-3 gap-1.5 border-black/[0.1] bg-white text-graphite-ink hover:bg-graphite-raised"
+        >
+          <KeyRound size={14} strokeWidth={1.5} className="text-graphite-secondary" />
+          <span className="hidden sm:inline">API Key</span>
+          {isUsingByok && (
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${isVerified ? "bg-cobalt" : "bg-amber-600"}`}
+              aria-label={isVerified ? "API key verified" : "API key needs verification"}
+            />
+          )}
+        </Button>
+
         <Button
           variant="ghost"
           size="sm"

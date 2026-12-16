@@ -16,9 +16,12 @@ import {
   Lightbulb,
   Check,
   Clock,
+  KeyRound,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import apiClient from "@/lib/api";
+import { useByok } from "@/context/ByokContext";
+import { getProviderMeta, isByokError } from "@/lib/aiProviders";
 
 interface ResumeAnalysis {
   overallScore: number;
@@ -35,8 +38,10 @@ interface ResumeAnalysis {
 }
 
 interface RateLimitState {
-  limit: number;
-  remaining: number;
+  mode?: "server" | "byok";
+  bypassed?: boolean;
+  limit: number | null;
+  remaining: number | null;
   resetSeconds: number | null;
 }
 
@@ -88,16 +93,29 @@ const AnalyzeResume = () => {
   const [rateLimit, setRateLimit] = useState<RateLimitState | null>(null);
 
   const navigate = useNavigate();
+  const { config: byokConfig, isUsingByok, isVerified, openKeyModal, ensureKeyReadyForUse } = useByok();
 
   const fetchAnalyzeLimit = useCallback(async () => {
     try {
       const response = await apiClient.get<RateLimitState>("/api/resumes/analyze-limit");
+      if (response.data?.bypassed || response.data?.mode === "byok") {
+        setRateLimit({
+          mode: "byok",
+          bypassed: true,
+          limit: null,
+          remaining: null,
+          resetSeconds: null,
+        });
+        return;
+      }
       if (
         response.data &&
         typeof response.data.limit === "number" &&
         typeof response.data.remaining === "number"
       ) {
         setRateLimit({
+          mode: "server",
+          bypassed: false,
           limit: response.data.limit,
           remaining: Math.max(0, response.data.remaining),
           resetSeconds: response.data.resetSeconds ?? null,
@@ -110,7 +128,7 @@ const AnalyzeResume = () => {
 
   useEffect(() => {
     fetchAnalyzeLimit();
-  }, [fetchAnalyzeLimit]);
+  }, [fetchAnalyzeLimit, isUsingByok]);
 
   useEffect(() => {
     if (!rateLimit?.resetSeconds || rateLimit.resetSeconds <= 0) return;
@@ -217,6 +235,9 @@ const AnalyzeResume = () => {
       return;
     }
 
+    const keyReady = await ensureKeyReadyForUse();
+    if (!keyReady) return;
+
     setIsLoading(true);
     setAnalysisResult(null);
 
@@ -252,7 +273,14 @@ const AnalyzeResume = () => {
       } else {
         void fetchAnalyzeLimit();
       }
-      toast.error(getAxiosErrorMessage(error, "Failed to analyze resume. Please try again."));
+      const message = getAxiosErrorMessage(error, "Failed to analyze resume. Please try again.");
+      if (isByokError(error)) {
+        toast.error(message, {
+          action: { label: "Check API key", onClick: () => openKeyModal() },
+        });
+      } else {
+        toast.error(message);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -271,13 +299,16 @@ const AnalyzeResume = () => {
   };
 
   const currentStep = analysisResult ? 3 : uploadedResumeId ? 2 : 1;
-  const isRateLimitExhausted = rateLimit !== null && rateLimit.remaining <= 0;
+  const isByokActive = isUsingByok || rateLimit?.bypassed === true;
+  const serverLimit = rateLimit?.limit ?? null;
+  const serverRemaining = rateLimit?.remaining ?? null;
+  const isRateLimitExhausted = !isByokActive && serverRemaining !== null && serverRemaining <= 0;
   const limitDotClass =
-    rateLimit === null
+    serverRemaining === null
       ? "bg-graphite-muted"
-      : rateLimit.remaining === 0
+      : serverRemaining === 0
       ? "bg-red-600"
-      : rateLimit.remaining <= 3
+      : serverRemaining <= 3
       ? "bg-amber-600"
       : "bg-emerald-600";
 
@@ -296,26 +327,61 @@ const AnalyzeResume = () => {
             </div>
 
             <div className="flex flex-col sm:items-end gap-2.5">
-              {rateLimit && (
-                <div
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-black/[0.08] bg-white font-mono text-xs text-graphite-secondary tabular-figure"
+              {isByokActive ? (
+                <button
+                  type="button"
+                  onClick={() => openKeyModal()}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-black/[0.1] bg-white hover:bg-graphite-raised font-mono text-xs text-graphite-secondary transition-colors"
                   aria-live="polite"
                 >
-                  <span className={`h-1.5 w-1.5 rounded-full ${limitDotClass}`} aria-hidden="true" />
-                  <span>
-                    Analyses left:{" "}
-                    <strong className="font-medium text-graphite-ink">
-                      {rateLimit.remaining} / {rateLimit.limit}
-                    </strong>
-                  </span>
-                  {rateLimit.resetSeconds !== null &&
-                    rateLimit.resetSeconds > 0 &&
-                    rateLimit.remaining < rateLimit.limit && (
-                      <span className="inline-flex items-center gap-1 text-graphite-muted border-l border-black/[0.08] pl-2">
-                        <Clock size={12} strokeWidth={1.5} />
-                        <span>{formatCountdown(rateLimit.resetSeconds)}</span>
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${isVerified ? "bg-cobalt" : "bg-amber-600"}`}
+                    aria-hidden="true"
+                  />
+                  <span className="text-graphite-ink font-medium">Your key · Unlimited</span>
+                  {byokConfig && (
+                    <span className="text-graphite-muted border-l border-black/[0.08] pl-2">
+                      {getProviderMeta(byokConfig.provider).label} · {byokConfig.model}
+                    </span>
+                  )}
+                  {!isVerified && (
+                    <span className="text-amber-700 border-l border-black/[0.08] pl-2">
+                      Verify
+                    </span>
+                  )}
+                </button>
+              ) : (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {rateLimit && serverLimit !== null && serverRemaining !== null && (
+                    <div
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-black/[0.08] bg-white font-mono text-xs text-graphite-secondary tabular-figure"
+                      aria-live="polite"
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${limitDotClass}`} aria-hidden="true" />
+                      <span>
+                        Analyses left:{" "}
+                        <strong className="font-medium text-graphite-ink">
+                          {serverRemaining} / {serverLimit}
+                        </strong>
                       </span>
-                    )}
+                      {rateLimit.resetSeconds !== null &&
+                        rateLimit.resetSeconds > 0 &&
+                        serverRemaining < serverLimit && (
+                          <span className="inline-flex items-center gap-1 text-graphite-muted border-l border-black/[0.08] pl-2">
+                            <Clock size={12} strokeWidth={1.5} />
+                            <span>{formatCountdown(rateLimit.resetSeconds)}</span>
+                          </span>
+                        )}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openKeyModal()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-black/[0.08] bg-white hover:bg-graphite-raised text-xs text-cobalt-ink font-medium transition-colors"
+                  >
+                    <KeyRound size={13} strokeWidth={1.5} />
+                    <span>Use your own key</span>
+                  </button>
                 </div>
               )}
 
@@ -467,8 +533,16 @@ const AnalyzeResume = () => {
                     </p>
                     {isRateLimitExhausted && (
                       <p className="text-xs font-mono text-red-600 tabular-figure">
-                        Analysis limit reached (0 / {rateLimit?.limit} remaining)
+                        Analysis limit reached (0 / {serverLimit} remaining)
                         {rateLimit?.resetSeconds ? ` — resets in ${formatCountdown(rateLimit.resetSeconds)}` : ""}
+                        {" — "}
+                        <button
+                          type="button"
+                          onClick={() => openKeyModal()}
+                          className="underline text-cobalt-ink hover:text-cobalt"
+                        >
+                          use your own key
+                        </button>
                       </p>
                     )}
                   </div>

@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X, ArrowRight, Home, FileText, ClipboardList, Briefcase } from "lucide-react";
+import { Menu, X, ArrowRight, Home, FileText, ClipboardList, Briefcase, KeyRound } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useByok } from "../context/ByokContext";
 import { SignInPromptModal } from "./SignInPromptModal";
 
 export function BrandMark() {
@@ -25,6 +26,7 @@ export function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [showSignInModal, setShowSignInModal] = useState(false);
   const { user, logout, isLoading } = useAuth();
+  const { isUsingByok, isVerified, openKeyModal } = useByok();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -169,7 +171,25 @@ export function Navbar() {
             )}
           </nav>
 
-          <div className="hidden md:flex items-center">{renderAuthActions()}</div>
+          <div className="hidden md:flex items-center gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => openKeyModal()}
+              className="h-9 px-3 gap-1.5 border-black/15 bg-paper-card text-paper-ink hover:bg-paper-raised"
+            >
+              <KeyRound size={14} strokeWidth={1.5} className="text-paper-secondary" />
+              <span>API Key</span>
+              {isUsingByok && (
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${isVerified ? "bg-cobalt" : "bg-amber-600"}`}
+                  aria-label={isVerified ? "API key verified" : "API key needs verification"}
+                />
+              )}
+            </Button>
+            {renderAuthActions()}
+          </div>
         </div>
 
         {/* Mobile Menu Overlay */}
@@ -224,6 +244,27 @@ export function Navbar() {
             </nav>
 
             <div className="mt-auto pt-6 border-t border-black/[0.08] flex flex-col gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full justify-start gap-2 border-black/15 bg-paper-bg text-paper-ink"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  openKeyModal();
+                }}
+              >
+                <KeyRound size={15} strokeWidth={1.5} className="text-paper-secondary" />
+                <span>API Key</span>
+                {isUsingByok && (
+                  <span
+                    className={`ml-auto font-mono text-[11px] ${
+                      isVerified ? "text-cobalt-ink" : "text-amber-700"
+                    }`}
+                  >
+                    {isVerified ? "Active" : "Verify"}
+                  </span>
+                )}
+              </Button>
               {isLoading ? (
                 <Button className="w-full" disabled>
                   Loading

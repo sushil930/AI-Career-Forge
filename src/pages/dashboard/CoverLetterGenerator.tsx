@@ -34,6 +34,8 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import apiClient from "@/lib/api";
+import { useByok } from "@/context/ByokContext";
+import { isByokError } from "@/lib/aiProviders";
 
 interface UploadedResumeOption {
   id: string;
@@ -48,6 +50,7 @@ const templates = [
 ];
 
 export default function CoverLetterGenerator() {
+  const { ensureKeyReadyForUse, openKeyModal } = useByok();
   const [resumes, setResumes] = useState<UploadedResumeOption[]>([]);
   const [selectedResume, setSelectedResume] = useState("");
   const [jobDescription, setJobDescription] = useState("");
@@ -106,6 +109,9 @@ export default function CoverLetterGenerator() {
       return;
     }
 
+    const keyReady = await ensureKeyReadyForUse();
+    if (!keyReady) return;
+
     setIsGenerating(true);
     setActiveTab("create");
     setError(null);
@@ -135,7 +141,13 @@ export default function CoverLetterGenerator() {
       const errorMessage =
         apiErr.response?.data?.message || apiErr.message || "Failed to generate cover letter";
       setError(errorMessage);
-      toast.error(errorMessage);
+      if (isByokError(err)) {
+        toast.error(errorMessage, {
+          action: { label: "Check API key", onClick: () => openKeyModal() },
+        });
+      } else {
+        toast.error(errorMessage);
+      }
     } finally {
       setIsGenerating(false);
       setGenerationProgress(0);

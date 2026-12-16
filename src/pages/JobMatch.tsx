@@ -19,6 +19,8 @@ import {
 import { toast } from "sonner";
 import apiClient from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useByok } from "@/context/ByokContext";
+import { isByokError } from "@/lib/aiProviders";
 
 interface MatchAnalysisResult {
   matchScore: number;
@@ -42,6 +44,7 @@ const JobMatchPage = () => {
   const [matchResult, setMatchResult] = useState<MatchAnalysisResult | null>(null);
   const [showResumeGuide, setShowResumeGuide] = useState(false);
   const [showJobGuide, setShowJobGuide] = useState(false);
+  const { ensureKeyReadyForUse, openKeyModal } = useByok();
 
   const isSupportedFile = (candidate: File) =>
     candidate.type === "application/pdf" ||
@@ -93,6 +96,9 @@ const JobMatchPage = () => {
       return;
     }
 
+    const keyReady = await ensureKeyReadyForUse();
+    if (!keyReady) return;
+
     setIsAnalyzing(true);
     setMatchResult(null);
 
@@ -115,7 +121,14 @@ const JobMatchPage = () => {
       }
     } catch (error: unknown) {
       console.error("Match Error:", error);
-      toast.error(getMatchErrorMessage(error, "Error analyzing job match. Please try again."));
+      const message = getMatchErrorMessage(error, "Error analyzing job match. Please try again.");
+      if (isByokError(error)) {
+        toast.error(message, {
+          action: { label: "Check API key", onClick: () => openKeyModal() },
+        });
+      } else {
+        toast.error(message);
+      }
     } finally {
       setIsAnalyzing(false);
     }

@@ -20,6 +20,8 @@ import { toast } from "sonner";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import apiClient from "@/lib/api";
 import { Progress } from "@/components/ui/progress";
+import { useByok } from "@/context/ByokContext";
+import { isByokError } from "@/lib/aiProviders";
 
 interface ResumeInputData {
   personalInfo: {
@@ -187,6 +189,7 @@ const TAB_ORDER = [
 ] as const;
 
 const ResumeBuilder = () => {
+  const { ensureKeyReadyForUse, openKeyModal } = useByok();
   const [activeTab, setActiveTab] = useState<string>("personal");
   const [userInfo, setUserInfo] = useState<ResumeInputData>(initialUserInfo);
   const [respInput, setRespInput] = useState("");
@@ -317,6 +320,9 @@ const ResumeBuilder = () => {
       return;
     }
 
+    const keyReady = await ensureKeyReadyForUse();
+    if (!keyReady) return;
+
     setIsGenerating(true);
     setGeneratedText(null);
     setGeneratedResumeId(null);
@@ -340,7 +346,13 @@ const ResumeBuilder = () => {
       } else if (err.request) {
         errorMessage = "Network error. Could not reach the server.";
       }
-      toast.error(errorMessage);
+      if (isByokError(error)) {
+        toast.error(errorMessage, {
+          action: { label: "Check API key", onClick: () => openKeyModal() },
+        });
+      } else {
+        toast.error(errorMessage);
+      }
     } finally {
       setIsGenerating(false);
     }
