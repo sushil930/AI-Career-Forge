@@ -100,69 +100,67 @@ const Home = () => {
         </div>
 
         <div className="relative z-10 container mx-auto px-6">
-          <div className="max-w-5xl mx-auto">
-            {/* Editorial Copy Block */}
-            <div className="max-w-[38rem] space-y-6">
-              <div className="inline-flex items-center gap-2 border-b border-black/15 pb-1.5 font-mono text-xs text-paper-secondary">
-                <span className="h-1.5 w-1.5 rounded-full bg-cobalt" aria-hidden="true" />
-                <span>Resume audit &amp; role alignment</span>
-              </div>
-
-              <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-medium tracking-[-0.03em] leading-[1.06] text-paper-ink">
-                Career documents built for how hiring teams actually read
-              </h1>
-
-              <p className="text-base sm:text-lg text-paper-secondary leading-relaxed max-w-[34rem]">
-                Upload a PDF or DOCX for structured scoring, compare keywords directly against a job description, or draft a role-specific resume and cover letter.
-              </p>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
-                <Button
-                  size="lg"
-                  onClick={() => navigate("/analyze")}
-                  className="h-11 px-5 bg-cobalt hover:bg-cobalt-ink text-white"
-                >
-                  <span>Analyze a resume</span>
-                  <ArrowRight size={16} strokeWidth={1.5} />
-                </Button>
-
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={handleWorkspaceClick}
-                  className="h-11 px-5 border-black/15 bg-paper-card text-paper-ink hover:bg-paper-raised"
-                >
-                  {user ? "Open dashboard" : "Open workspace"}
-                </Button>
-              </div>
-
-              {/* Grounded Spec Strip */}
-              <div className="grid grid-cols-3 gap-4 sm:gap-6 max-w-lg pt-6 border-t border-black/[0.08]">
-                <div>
-                  <div className="font-mono text-sm font-medium text-paper-ink tabular-figure">
-                    PDF &amp; DOCX
-                  </div>
-                  <div className="text-xs text-paper-muted mt-0.5">Supported uploads</div>
-                </div>
-                <div>
-                  <div className="font-mono text-sm font-medium text-paper-ink tabular-figure">
-                    4 dimensions
-                  </div>
-                  <div className="text-xs text-paper-muted mt-0.5">Category scoring</div>
-                </div>
-                <div>
-                  <div className="font-mono text-sm font-medium text-paper-ink tabular-figure">
-                    No sign-up
-                  </div>
-                  <div className="text-xs text-paper-muted mt-0.5">To run an audit</div>
-                </div>
-              </div>
+          {/* Editorial Copy Block */}
+          <div className="max-w-[38rem] space-y-6">
+            <div className="inline-flex items-center gap-2 border-b border-black/15 pb-1.5 font-mono text-xs text-paper-secondary">
+              <span className="h-1.5 w-1.5 rounded-full bg-cobalt" aria-hidden="true" />
+              <span>Resume audit &amp; role alignment</span>
             </div>
 
-            {/* Interactive Product Stage */}
-            <div className="mt-10 -mb-px md:mb-0 md:mt-14">
-              <HeroProductStage />
+            <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-medium tracking-[-0.03em] leading-[1.06] text-paper-ink">
+              Career documents built for how hiring teams actually read
+            </h1>
+
+            <p className="text-base sm:text-lg text-paper-secondary leading-relaxed max-w-[34rem]">
+              Upload a PDF or DOCX for structured scoring, compare keywords directly against a job description, or draft a role-specific resume and cover letter.
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+              <Button
+                size="lg"
+                onClick={() => navigate("/analyze")}
+                className="h-11 px-5 bg-cobalt hover:bg-cobalt-ink text-white"
+              >
+                <span>Analyze a resume</span>
+                <ArrowRight size={16} strokeWidth={1.5} />
+              </Button>
+
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={handleWorkspaceClick}
+                className="h-11 px-5 border-black/15 bg-paper-card text-paper-ink hover:bg-paper-raised"
+              >
+                {user ? "Open dashboard" : "Open workspace"}
+              </Button>
             </div>
+
+            {/* Grounded Spec Strip */}
+            <div className="grid grid-cols-3 gap-4 sm:gap-6 max-w-lg pt-6 border-t border-black/[0.08]">
+              <div>
+                <div className="font-mono text-sm font-medium text-paper-ink tabular-figure">
+                  PDF &amp; DOCX
+                </div>
+                <div className="text-xs text-paper-muted mt-0.5">Supported uploads</div>
+              </div>
+              <div>
+                <div className="font-mono text-sm font-medium text-paper-ink tabular-figure">
+                  4 dimensions
+                </div>
+                <div className="text-xs text-paper-muted mt-0.5">Category scoring</div>
+              </div>
+              <div>
+                <div className="font-mono text-sm font-medium text-paper-ink tabular-figure">
+                  No sign-up
+                </div>
+                <div className="text-xs text-paper-muted mt-0.5">To run an audit</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Product Stage */}
+          <div className="mt-10 -mb-px md:mb-0 md:mt-14">
+            <HeroProductStage />
           </div>
         </div>
       </section>
@@ -170,36 +168,34 @@ const Home = () => {
       {/* Workflow Section */}
       <section id="features" className="py-16 md:py-24 bg-paper-bg">
         <div className="container mx-auto px-6">
-          <div className="max-w-5xl mx-auto">
-            <div className="max-w-xl mb-12">
-              <div className="font-mono text-xs text-paper-muted mb-2">
-                Workflow
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-paper-ink">
-                Prepare an application in three steps
-              </h2>
+          <div className="max-w-xl mb-12">
+            <div className="font-mono text-xs text-paper-muted mb-2">
+              Workflow
             </div>
+            <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-paper-ink">
+              Prepare an application in three steps
+            </h2>
+          </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {WORKFLOW_STEPS.map((item) => (
-                <div
-                  key={item.step}
-                  className="bg-paper-card border border-black/[0.08] rounded-xl p-6 flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="font-mono text-xs text-cobalt-ink border-b border-black/[0.08] pb-3 mb-4 tabular-figure">
-                      Step {item.step}
-                    </div>
-                    <h3 className="text-lg font-medium text-paper-ink mb-2">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm text-paper-secondary leading-relaxed">
-                      {item.description}
-                    </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {WORKFLOW_STEPS.map((item) => (
+              <div
+                key={item.step}
+                className="bg-paper-card border border-black/[0.08] rounded-xl p-6 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="font-mono text-xs text-cobalt-ink border-b border-black/[0.08] pb-3 mb-4 tabular-figure">
+                    Step {item.step}
                   </div>
+                  <h3 className="text-lg font-medium text-paper-ink mb-2">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm text-paper-secondary leading-relaxed">
+                    {item.description}
+                  </p>
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -207,52 +203,50 @@ const Home = () => {
       {/* Product Capabilities */}
       <section className="py-16 md:py-24 bg-paper-card border-t border-black/[0.08]">
         <div className="container mx-auto px-6">
-          <div className="max-w-5xl mx-auto">
-            <div className="max-w-xl mb-12">
-              <div className="font-mono text-xs text-paper-muted mb-2">
-                Inside the workspace
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-paper-ink">
-                Concrete output from every tool
-              </h2>
+          <div className="max-w-xl mb-12">
+            <div className="font-mono text-xs text-paper-muted mb-2">
+              Inside the workspace
             </div>
+            <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-paper-ink">
+              Concrete output from every tool
+            </h2>
+          </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {CAPABILITY_CARDS.map((card) => (
-                <div
-                  key={card.tag}
-                  className="bg-paper-bg border border-black/[0.08] rounded-xl p-6 flex flex-col justify-between"
-                >
-                  <div>
-                    <span className="inline-block font-mono text-xs text-paper-secondary border-b border-black/15 pb-1 mb-4">
-                      {card.tag}
-                    </span>
-                    <h3 className="text-lg font-medium text-paper-ink mb-2">
-                      {card.title}
-                    </h3>
-                    <p className="text-sm text-paper-secondary leading-relaxed mb-5">
-                      {card.description}
-                    </p>
-                  </div>
-
-                  <ul className="space-y-2 pt-4 border-t border-black/[0.08]">
-                    {card.items.map((point) => (
-                      <li
-                        key={point}
-                        className="flex items-start gap-2 text-xs text-paper-secondary"
-                      >
-                        <Check
-                          size={14}
-                          strokeWidth={1.5}
-                          className="text-cobalt-ink shrink-0 mt-0.5"
-                        />
-                        <span>{point}</span>
-                      </li>
-                    ))}
-                  </ul>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {CAPABILITY_CARDS.map((card) => (
+              <div
+                key={card.tag}
+                className="bg-paper-bg border border-black/[0.08] rounded-xl p-6 flex flex-col justify-between"
+              >
+                <div>
+                  <span className="inline-block font-mono text-xs text-paper-secondary border-b border-black/15 pb-1 mb-4">
+                    {card.tag}
+                  </span>
+                  <h3 className="text-lg font-medium text-paper-ink mb-2">
+                    {card.title}
+                  </h3>
+                  <p className="text-sm text-paper-secondary leading-relaxed mb-5">
+                    {card.description}
+                  </p>
                 </div>
-              ))}
-            </div>
+
+                <ul className="space-y-2 pt-4 border-t border-black/[0.08]">
+                  {card.items.map((point) => (
+                    <li
+                      key={point}
+                      className="flex items-start gap-2 text-xs text-paper-secondary"
+                    >
+                      <Check
+                        size={14}
+                        strokeWidth={1.5}
+                        className="text-cobalt-ink shrink-0 mt-0.5"
+                      />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -260,7 +254,7 @@ const Home = () => {
       {/* Bottom CTA */}
       <section className="py-16 md:py-20 bg-paper-raised border-t border-black/[0.08]">
         <div className="container mx-auto px-6">
-          <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="max-w-xl">
               <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-paper-ink mb-2">
                 Start reviewing your resume
