@@ -1,10 +1,40 @@
 import dns from 'node:dns/promises';
+import type { Request } from 'express';
+import { GoogleGenAI } from '@google/genai';
 import {
     isValidProviderId,
     resolveChatCompletionsEndpoint,
     LlmRequestError,
 } from '../config/aiProviders';
 import { validateCustomBaseUrl } from '../services/urlSafety.service';
+import {
+    extractByokConfig,
+    generateText,
+    generateTextWithMeta,
+    scrubApiKey,
+    verifyByokConfig,
+} from '../services/llm.service';
+
+const mockGenerateContent = jest.fn();
+
+jest.mock('@google/genai', () => ({
+    GoogleGenAI: jest.fn().mockImplementation(() => ({
+        models: {
+            generateContent: (...args: unknown[]) => mockGenerateContent(...args),
+        },
+    })),
+    HarmCategory: {
+        HARM_CATEGORY_HARASSMENT: 'HARM_CATEGORY_HARASSMENT',
+        HARM_CATEGORY_HATE_SPEECH: 'HARM_CATEGORY_HATE_SPEECH',
+        HARM_CATEGORY_SEXUALLY_EXPLICIT: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+        HARM_CATEGORY_DANGEROUS_CONTENT: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+    },
+    HarmBlockThreshold: {
+        BLOCK_MEDIUM_AND_ABOVE: 'BLOCK_MEDIUM_AND_ABOVE',
+    },
+}));
+
+const mockGoogleGenAIConstructor = GoogleGenAI as unknown as jest.Mock;
 
 jest.mock('node:dns/promises', () => ({
     __esModule: true,
@@ -95,5 +125,269 @@ describe('Task 1: SSRF URL safety validator', () => {
         await expect(validateCustomBaseUrl('https://api.example.com/v1/')).resolves.toBe(
             'https://api.example.com/v1'
         );
+    });
+});
+
+const makeMockRequest = (headers: Record<string, string | undefined>): Request => {
+    const normalized = new Map<string, string>();
+    for (const [key, value] of Object.entries(headers)) {
+        if (value !== undefined) {
+            normalized.set(key.toLowerCase(), value);
+        }
+    }
+    return {
+        header: (name: string) => normalized.get(name.toLowerCase()),
+        headers: Object.fromEntries(normalized.entries()),
+    } as unknown as Request;
+};
+
+const makeJsonResponse = (status: number, body: unknown): Response =>
+    ({
+        ok: status >= 200 && status < 300,
+        status,
+        text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
+        json: async () => body,
+    }) as unknown as Response;
+
+describe('Task 2: llm.service extractByokConfig & scrubApiKey', () => {
+    beforeEach(() => {
+        mockedLookup.mockReset();
+        mockedLookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+    });
+
+    it('returns null when neither x-ai-api-key nor x-ai-provider is present', async () => {
+        const req = makeMockRequest({});
+        await expect(extractByokConfig(req)).resolves.toBeNull();
+    });
+
+    it.each([
+        ['missing api key with provider', { 'x-ai-provider': 'openai' }],
+        ['short api key', { 'x-ai-provider': 'openai', 'x-ai-api-key': 'short' }],
+        ['control char in api key', { 'x-ai-provider': 'openai', 'x-ai-api-key': 'sk-valid\nnewline' }],
+        ['unknown provider', { 'x-ai-provider': 'unknown', 'x-ai-api-key': 'sk-valid-12345' }],
+        ['custom missing baseUrl', { 'x-ai-provider': 'custom', 'x-ai-api-key': 'sk-valid-12345', 'x-ai-model': 'my-model' }],
+        ['custom missing model', { 'x-ai-provider': 'custom', 'x-ai-api-key': 'sk-valid-12345', 'x-ai-base-url': 'https://api.example.com/v1' }],
+    ])('throws INVALID_BYOK_CONFIG for %s', async (_label, headers) => {
+        const req = makeMockRequest(headers);
+        await expect(extractByokConfig(req)).rejects.toMatchObject({
+            status: 400,
+            code: 'INVALID_BYOK_CONFIG',
+        });
+    });
+
+    it('ignores x-ai-base-url for built-in presets and fills defaultModel', async () => {
+        const req = makeMockRequest({
+            'x-ai-provider': 'openai',
+            'x-ai-api-key': 'sk-valid-123456',
+            'x-ai-base-url': 'https://169.254.169.254/latest/meta-data',
+        });
+        const config = await extractByokConfig(req);
+        expect(config).toEqual({
+            provider: 'openai',
+            apiKey: 'sk-valid-123456',
+            model: 'gpt-4o-mini',
+        });
+    });
+
+    it('scrubs occurrences of the user API key from error strings', () => {
+        expect(scrubApiKey('Invalid token sk-secret-99999 provided', 'sk-secret-99999')).toBe(
+            'Invalid token [REDACTED] provided'
+        );
+    });
+});
+
+describe('Task 2: llm.service provider adapters and verify probe', () => {
+    const originalFetch = global.fetch;
+    const originalVertex = process.env.GEMINI_VERTEX_AI;
+    const originalServerKey = process.env.GEMINI_API_KEY;
+    let mockFetch: jest.Mock;
+
+    beforeEach(() => {
+        mockFetch = jest.fn();
+        global.fetch = mockFetch as unknown as typeof fetch;
+        mockGoogleGenAIConstructor.mockClear();
+        mockGenerateContent.mockReset();
+        mockedLookup.mockReset();
+        mockedLookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+        process.env.GEMINI_VERTEX_AI = 'true';
+        process.env.GEMINI_API_KEY = 'server-gemini-key-should-not-be-used';
+    });
+
+    afterEach(() => {
+        global.fetch = originalFetch;
+        process.env.GEMINI_VERTEX_AI = originalVertex;
+        process.env.GEMINI_API_KEY = originalServerKey;
+    });
+
+    it('creates per-request Gemini client without vertexai for BYOK keys', async () => {
+        mockGenerateContent.mockResolvedValue({ text: '{"ok":true}' });
+        const out = await generateText(
+            'Return ok',
+            { responseMimeType: 'application/json', temperature: 0.2 },
+            { provider: 'gemini', apiKey: 'AIzaTestKey1234', model: 'gemini-2.5-flash' }
+        );
+        expect(out).toBe('{"ok":true}');
+        expect(mockGoogleGenAIConstructor).toHaveBeenCalledWith({ apiKey: 'AIzaTestKey1234' });
+        expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+    });
+
+    it('calls Anthropic Messages API with x-api-key, omits top_p when temperature is set, and concatenates text blocks', async () => {
+        mockFetch.mockResolvedValue(
+            makeJsonResponse(200, {
+                content: [
+                    { type: 'text', text: '{"ok":' },
+                    { type: 'text', text: 'true}' },
+                ],
+            })
+        );
+        const out = await generateText(
+            'Return JSON',
+            { temperature: 0.3, topP: 0.9, responseMimeType: 'application/json', maxOutputTokens: 2048 },
+            { provider: 'anthropic', apiKey: 'sk-ant-test-12345', model: 'claude-sonnet-4-20250514' }
+        );
+        expect(out).toBe('{"ok":true}');
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+        const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+        expect(url).toBe('https://api.anthropic.com/v1/messages');
+        expect(init.redirect).toBe('error');
+        const headers = init.headers as Record<string, string>;
+        expect(headers['x-api-key']).toBe('sk-ant-test-12345');
+        expect(headers['anthropic-version']).toBe('2023-06-01');
+        const body = JSON.parse(init.body as string) as Record<string, unknown>;
+        expect(body.temperature).toBe(0.3);
+        expect(body.top_p).toBeUndefined();
+        expect(typeof body.system).toBe('string');
+        expect(body.max_tokens).toBe(2048);
+    });
+
+    it('handles OpenAI-compatible array content and chained 400 fallbacks (max_tokens, temperature, response_format)', async () => {
+        mockFetch
+            .mockResolvedValueOnce(
+                makeJsonResponse(400, { error: { message: "Unsupported parameter: 'max_tokens'. Use 'max_completion_tokens'." } })
+            )
+            .mockResolvedValueOnce(
+                makeJsonResponse(400, { error: { message: "Unsupported value: 'temperature' does not support 0.2" } })
+            )
+            .mockResolvedValueOnce(
+                makeJsonResponse(400, { error: { message: 'response_format json_object is not supported by this model' } })
+            )
+            .mockResolvedValueOnce(
+                makeJsonResponse(200, {
+                    choices: [
+                        {
+                            message: {
+                                content: [
+                                    { type: 'text', text: '{"ok":true,' },
+                                    { type: 'text', text: '"supported":true}' },
+                                ],
+                            },
+                        },
+                    ],
+                })
+            );
+
+        const result = await generateTextWithMeta(
+            'Return JSON',
+            { temperature: 0.2, maxOutputTokens: 1024, responseMimeType: 'application/json' },
+            { provider: 'openai', apiKey: 'sk-openai-test-1234', model: 'o4-mini' }
+        );
+
+        expect(result.text).toBe('{"ok":true,"supported":true}');
+        expect(result.jsonMode).toBe('prompt-guided');
+        expect(mockFetch).toHaveBeenCalledTimes(4);
+
+        const firstBody = JSON.parse((mockFetch.mock.calls[0][1] as RequestInit).body as string);
+        const fourthBody = JSON.parse((mockFetch.mock.calls[3][1] as RequestInit).body as string);
+        expect(firstBody.max_tokens).toBe(1024);
+        expect(firstBody.response_format).toEqual({ type: 'json_object' });
+        expect(fourthBody.max_tokens).toBeUndefined();
+        expect(fourthBody.max_completion_tokens).toBe(1024);
+        expect(fourthBody.temperature).toBeUndefined();
+        expect(fourthBody.response_format).toBeUndefined();
+    });
+
+    it('verifyByokConfig sends 1024 max tokens and reports all checks passed on valid JSON', async () => {
+        mockFetch.mockResolvedValue(
+            makeJsonResponse(200, {
+                choices: [{ message: { content: '{"ok":true,"supported":true}' } }],
+            })
+        );
+
+        const result = await verifyByokConfig({
+            provider: 'openrouter',
+            apiKey: 'sk-or-test-123456',
+            model: 'openai/gpt-4o-mini',
+        });
+
+        expect(result.ok).toBe(true);
+        expect(result.jsonMode).toBe('native');
+        expect(result.checks.auth.passed).toBe(true);
+        expect(result.checks.modelAndQuota.passed).toBe(true);
+        expect(result.checks.jsonAnalysis.passed).toBe(true);
+
+        const sentBody = JSON.parse((mockFetch.mock.calls[0][1] as RequestInit).body as string);
+        expect(sentBody.max_tokens).toBe(1024);
+    });
+
+    it('verifyByokConfig marks jsonAnalysis failed when provider returns non-JSON text', async () => {
+        mockFetch.mockResolvedValue(
+            makeJsonResponse(200, {
+                choices: [{ message: { content: 'Sure! Here is my answer.' } }],
+            })
+        );
+
+        const result = await verifyByokConfig({
+            provider: 'openai',
+            apiKey: 'sk-test-123456',
+            model: 'gpt-4o-mini',
+        });
+
+        expect(result.ok).toBe(false);
+        expect(result.jsonMode).toBe('failed');
+        expect(result.checks.auth.passed).toBe(true);
+        expect(result.checks.modelAndQuota.passed).toBe(true);
+        expect(result.checks.jsonAnalysis.passed).toBe(false);
+    });
+
+    it.each([
+        [401, { error: { message: 'Incorrect API key sk-bad-key-12345' } }, 422, 'INVALID_API_KEY'],
+        [403, { error: { message: 'Forbidden' } }, 422, 'INVALID_API_KEY'],
+        [402, { error: { message: 'Insufficient credit balance' } }, 402, 'INSUFFICIENT_QUOTA'],
+        [429, { error: { message: 'You exceeded your current quota insufficient_quota' } }, 402, 'INSUFFICIENT_QUOTA'],
+        [404, { error: { message: 'model_not_found' } }, 400, 'MODEL_NOT_FOUND'],
+        [429, { error: { message: 'Rate limit reached' } }, 429, 'PROVIDER_RATE_LIMIT'],
+    ])('normalizes upstream status %i properly without leaking the key', async (upstreamStatus, body, expectedStatus, expectedCode) => {
+        mockFetch.mockResolvedValue(makeJsonResponse(upstreamStatus, body));
+        try {
+            await verifyByokConfig({
+                provider: 'openai',
+                apiKey: 'sk-bad-key-12345',
+                model: 'gpt-4o-mini',
+            });
+            throw new Error('Expected verifyByokConfig to throw');
+        } catch (err) {
+            expect(err).toBeInstanceOf(LlmRequestError);
+            const llmErr = err as LlmRequestError;
+            expect(llmErr.status).toBe(expectedStatus);
+            expect(llmErr.code).toBe(expectedCode);
+            expect(llmErr.message).not.toContain('sk-bad-key-12345');
+        }
+    });
+
+    it('normalizes AbortError to 504 PROVIDER_TIMEOUT', async () => {
+        const abortErr = new Error('The operation was aborted');
+        abortErr.name = 'AbortError';
+        mockFetch.mockRejectedValue(abortErr);
+
+        await expect(
+            verifyByokConfig({
+                provider: 'openai',
+                apiKey: 'sk-timeout-12345',
+                model: 'o4-mini',
+            })
+        ).rejects.toMatchObject({
+            status: 504,
+            code: 'PROVIDER_TIMEOUT',
+        });
     });
 });
