@@ -2,6 +2,13 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import { LlmRequestError } from '../config/aiProviders';
 
+export interface PinnedBaseUrlResult {
+    baseUrl: string;
+    hostname: string;
+    pinnedAddress: string;
+    pinnedFamily: 4 | 6;
+}
+
 const isBlockedIpv4 = (ip: string): boolean => {
     const parts = ip.split('.').map((part) => Number(part));
     if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
@@ -23,34 +30,102 @@ const isBlockedIpv4 = (ip: string): boolean => {
     return false;
 };
 
-const extractMappedIpv4 = (ipv6: string): string | null => {
-    const lower = ipv6.toLowerCase();
-    const mappedPrefix = '::ffff:';
-    if (!lower.startsWith(mappedPrefix)) {
+const ipv4ToBigInt = (ip: string): bigint | null => {
+    const parts = ip.split('.').map((part) => Number(part));
+    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
         return null;
     }
-
-    const tail = lower.slice(mappedPrefix.length);
-    if (net.isIP(tail) === 4) {
-        return tail;
-    }
-
-    const hexGroups = tail.split(':');
-    if (hexGroups.length === 2 && hexGroups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) {
-        const high = parseInt(hexGroups[0], 16);
-        const low = parseInt(hexGroups[1], 16);
-        return `${(high >> 8) & 0xff}.${high & 0xff}.${(low >> 8) & 0xff}.${low & 0xff}`;
-    }
-
-    return null;
+    return (
+        (BigInt(parts[0]) << 24n) |
+        (BigInt(parts[1]) << 16n) |
+        (BigInt(parts[2]) << 8n) |
+        BigInt(parts[3])
+    );
 };
 
-const expandIpv6FirstHextet = (ip: string): number | null => {
-    const lower = ip.toLowerCase();
-    const first = lower.split(':')[0];
-    if (!first) return 0;
-    const parsed = parseInt(first, 16);
-    return Number.isNaN(parsed) ? null : parsed;
+const parseIpv6ToBigInt = (rawIp: string): bigint | null => {
+    let ip = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, '');
+    const zoneIndex = ip.indexOf('%');
+    if (zoneIndex !== -1) {
+        ip = ip.slice(0, zoneIndex);
+    }
+
+    // Expand trailing dotted-quad IPv4 segment (e.g., ::ffff:127.0.0.1 or ::127.0.0.1)
+    const lastColon = ip.lastIndexOf(':');
+    if (lastColon !== -1 && ip.slice(lastColon + 1).includes('.')) {
+        const ipv4Part = ip.slice(lastColon + 1);
+        const v4 = ipv4ToBigInt(ipv4Part);
+        if (v4 === null) return null;
+        const high = ((v4 >> 16n) & 0xffffn).toString(16);
+        const low = (v4 & 0xffffn).toString(16);
+        ip = `${ip.slice(0, lastColon)}:${high}:${low}`;
+    }
+
+    const halves = ip.split('::');
+    if (halves.length > 2) return null;
+
+    const leftGroups = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+    const rightGroups = halves.length === 2 && halves[1] ? halves[1].split(':').filter(Boolean) : [];
+
+    let groups: string[];
+    if (halves.length === 2) {
+        const missing = 8 - (leftGroups.length + rightGroups.length);
+        if (missing < 1) return null;
+        groups = [...leftGroups, ...Array<string>(missing).fill('0'), ...rightGroups];
+    } else {
+        if (leftGroups.length !== 8) return null;
+        groups = leftGroups;
+    }
+
+    let value = 0n;
+    for (const group of groups) {
+        if (!/^[0-9a-f]{1,4}$/.test(group)) return null;
+        value = (value << 16n) | BigInt(parseInt(group, 16));
+    }
+    return value;
+};
+
+const inIpv6Cidr = (value: bigint, prefixHex: string, prefixBits: number): boolean => {
+    const prefixValue = parseIpv6ToBigInt(prefixHex);
+    if (prefixValue === null) return false;
+    const shift = BigInt(128 - prefixBits);
+    return (value >> shift) === (prefixValue >> shift);
+};
+
+const low32ToIpv4 = (value: bigint): string => {
+    const a = Number((value >> 24n) & 0xffn);
+    const b = Number((value >> 16n) & 0xffn);
+    const c = Number((value >> 8n) & 0xffn);
+    const d = Number(value & 0xffn);
+    return `${a}.${b}.${c}.${d}`;
+};
+
+const isBlockedIpv6 = (ip: string): boolean => {
+    const value = parseIpv6ToBigInt(ip);
+    if (value === null) return true;
+
+    // ::/96 covers unspecified (::, ::0, 0::0), loopback (::1), and deprecated IPv4-compatible addresses
+    if (inIpv6Cidr(value, '::', 96)) return true;
+
+    // IPv4-mapped (::ffff:0:0/96) and IPv4-translated SIIT (::ffff:0:0:0/96)
+    if (inIpv6Cidr(value, '::ffff:0:0', 96) || inIpv6Cidr(value, '::ffff:0:0:0', 96)) {
+        return isBlockedIpv4(low32ToIpv4(value));
+    }
+
+    // NAT64 well-known & local-use prefixes
+    if (inIpv6Cidr(value, '64:ff9b::', 96)) return true;
+    if (inIpv6Cidr(value, '64:ff9b:1::', 48)) return true;
+
+    if (inIpv6Cidr(value, '100::', 64)) return true; // discard-only
+    if (inIpv6Cidr(value, '2001::', 32)) return true; // Teredo
+    if (inIpv6Cidr(value, '2001:db8::', 32)) return true; // documentation
+    if (inIpv6Cidr(value, '2002::', 16)) return true; // 6to4
+    if (inIpv6Cidr(value, 'fc00::', 7)) return true; // unique-local
+    if (inIpv6Cidr(value, 'fe80::', 10)) return true; // link-local
+    if (inIpv6Cidr(value, 'fec0::', 10)) return true; // deprecated site-local
+    if (inIpv6Cidr(value, 'ff00::', 8)) return true; // multicast
+
+    return false;
 };
 
 export const isBlockedIpAddress = (rawIp: string): boolean => {
@@ -59,41 +134,17 @@ export const isBlockedIpAddress = (rawIp: string): boolean => {
     if (version === 4) {
         return isBlockedIpv4(ip);
     }
-    if (version !== 6) {
-        return true;
+    if (version === 6) {
+        return isBlockedIpv6(ip);
     }
-
-    const lower = ip.toLowerCase();
-    if (lower === '::' || lower === '::1') return true;
-    if (/^0*:0*:0*:0*:0*:0*:0*:(?:0|1)$/.test(lower)) return true;
-
-    const mappedIpv4 = extractMappedIpv4(lower);
-    if (mappedIpv4) {
-        return isBlockedIpv4(mappedIpv4);
-    }
-
-    // Also guard expanded IPv4-mapped form like 0:0:0:0:0:ffff:7f00:1
-    const expandedMapped = lower.match(/(?:^|:)ffff:([0-9a-f.]+(?::[0-9a-f]+)?)$/);
-    if (expandedMapped && expandedMapped[1]) {
-        const candidate = extractMappedIpv4(`::ffff:${expandedMapped[1]}`);
-        if (candidate) {
-            return isBlockedIpv4(candidate);
-        }
-    }
-
-    const firstHextet = expandIpv6FirstHextet(lower);
-    if (firstHextet === null) return true;
-    if ((firstHextet & 0xfe00) === 0xfc00) return true; // fc00::/7 (unique-local)
-    if ((firstHextet & 0xffc0) === 0xfe80) return true; // fe80::/10 (link-local)
-    if ((firstHextet & 0xff00) === 0xff00) return true; // ff00::/8 (multicast)
-
-    return false;
+    return true;
 };
 
 /**
- * Validates that a user-supplied custom OpenAI-compatible base URL is public HTTPS.
+ * Validates that a custom OpenAI-compatible base URL is public HTTPS and returns a pinned IP
+ * so outbound HTTPS requests cannot suffer DNS-rebinding TOCTOU.
  */
-export const validateCustomBaseUrl = async (rawUrl: string): Promise<string> => {
+export const resolvePinnedCustomBaseUrl = async (rawUrl: string): Promise<PinnedBaseUrlResult> => {
     const trimmed = rawUrl.trim();
     if (!trimmed) {
         throw new LlmRequestError(
@@ -144,7 +195,11 @@ export const validateCustomBaseUrl = async (rawUrl: string): Promise<string> => 
         );
     }
 
-    if (net.isIP(hostname) !== 0) {
+    const literalVersion = net.isIP(hostname);
+    let pinnedAddress: string;
+    let pinnedFamily: 4 | 6;
+
+    if (literalVersion !== 0) {
         if (isBlockedIpAddress(hostname)) {
             throw new LlmRequestError(
                 400,
@@ -153,6 +208,8 @@ export const validateCustomBaseUrl = async (rawUrl: string): Promise<string> => 
                 'custom'
             );
         }
+        pinnedAddress = hostname;
+        pinnedFamily = literalVersion === 6 ? 6 : 4;
     } else {
         let records: Array<{ address: string; family: number }>;
         try {
@@ -174,8 +231,24 @@ export const validateCustomBaseUrl = async (rawUrl: string): Promise<string> => 
                 'custom'
             );
         }
+
+        pinnedAddress = records[0].address;
+        pinnedFamily = records[0].family === 6 ? 6 : 4;
     }
 
     const normalizedPath = parsed.pathname.replace(/\/+$/, '');
-    return `${parsed.origin}${normalizedPath}`;
+    return {
+        baseUrl: `${parsed.origin}${normalizedPath}`,
+        hostname,
+        pinnedAddress,
+        pinnedFamily,
+    };
+};
+
+/**
+ * Validates that a user-supplied custom OpenAI-compatible base URL is public HTTPS.
+ */
+export const validateCustomBaseUrl = async (rawUrl: string): Promise<string> => {
+    const resolved = await resolvePinnedCustomBaseUrl(rawUrl);
+    return resolved.baseUrl;
 };

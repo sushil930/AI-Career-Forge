@@ -1,3 +1,4 @@
+import https from 'node:https';
 import { Request, Response } from 'express';
 import {
     GenerateContentConfig,
@@ -18,7 +19,7 @@ import {
     generateGeminiText,
     parseGeminiJson,
 } from './gemini.service';
-import { validateCustomBaseUrl } from './urlSafety.service';
+import { PinnedBaseUrlResult, resolvePinnedCustomBaseUrl } from './urlSafety.service';
 
 export type JsonModeStatus = 'native' | 'prompt-guided' | 'failed';
 
@@ -118,8 +119,8 @@ export const extractByokConfig = async (
         readHeaderValue(req, 'x-ai-base-url')
     );
 
-    const hasProvider = rawProvider !== undefined && rawProvider.trim().length > 0;
-    const hasApiKey = rawApiKey !== undefined && rawApiKey.trim().length > 0;
+    const hasProvider = rawProvider !== undefined;
+    const hasApiKey = rawApiKey !== undefined;
 
     if (!hasProvider && !hasApiKey) {
         return null;
@@ -156,12 +157,12 @@ export const extractByokConfig = async (
     }
 
     if (providerId === 'custom') {
-        const validatedBaseUrl = await validateCustomBaseUrl(rawBaseUrl ?? '');
+        const resolved = await resolvePinnedCustomBaseUrl(rawBaseUrl ?? '');
         return {
             provider: providerId,
             apiKey,
             model,
-            baseUrl: validatedBaseUrl,
+            baseUrl: resolved.baseUrl,
         };
     }
 
@@ -303,6 +304,149 @@ const fetchWithTimeout = async (
     }
 };
 
+interface SimpleHttpResponse {
+    ok: boolean;
+    status: number;
+    text: () => Promise<string>;
+}
+
+const requestPinnedHttps = (
+    urlString: string,
+    headers: Record<string, string>,
+    body: string,
+    pinned: PinnedBaseUrlResult,
+    timeoutMs: number,
+    byokConfig: ByokConfig
+): Promise<SimpleHttpResponse> =>
+    new Promise((resolve, reject) => {
+        const parsed = new URL(urlString);
+        const label = AI_PROVIDER_PRESETS[byokConfig.provider].label;
+        const bodyBuffer = Buffer.from(body, 'utf8');
+        let settled = false;
+
+        const finishReject = (err: LlmRequestError) => {
+            if (settled) return;
+            settled = true;
+            reject(err);
+        };
+
+        const req = https.request(
+            {
+                protocol: 'https:',
+                hostname: parsed.hostname,
+                port: parsed.port ? Number(parsed.port) : 443,
+                path: `${parsed.pathname}${parsed.search}`,
+                method: 'POST',
+                headers: {
+                    ...headers,
+                    'Content-Length': String(bodyBuffer.byteLength),
+                },
+                servername: parsed.hostname,
+                lookup: (_host, opts, cb) => {
+                    if (opts && typeof opts === 'object' && 'all' in opts && opts.all) {
+                        (cb as unknown as (
+                            err: NodeJS.ErrnoException | null,
+                            addresses: Array<{ address: string; family: number }>
+                        ) => void)(null, [{ address: pinned.pinnedAddress, family: pinned.pinnedFamily }]);
+                        return;
+                    }
+                    cb(null, pinned.pinnedAddress, pinned.pinnedFamily);
+                },
+            },
+            (res) => {
+                const status = res.statusCode ?? 0;
+                if (status >= 300 && status < 400) {
+                    res.resume();
+                    finishReject(
+                        new LlmRequestError(
+                            502,
+                            'PROVIDER_ERROR',
+                            `${label} attempted a redirect, which is blocked for custom endpoints.`,
+                            byokConfig.provider
+                        )
+                    );
+                    return;
+                }
+                const chunks: Buffer[] = [];
+                res.on('data', (chunk: Buffer) => chunks.push(chunk));
+                res.on('end', () => {
+                    if (settled) return;
+                    settled = true;
+                    const textBody = Buffer.concat(chunks).toString('utf8');
+                    resolve({
+                        ok: status >= 200 && status < 300,
+                        status,
+                        text: async () => textBody,
+                    });
+                });
+                res.on('error', (err) => {
+                    finishReject(
+                        new LlmRequestError(
+                            502,
+                            'PROVIDER_ERROR',
+                            `Could not reach ${label}: ${scrubApiKey(err.message, byokConfig.apiKey)}`,
+                            byokConfig.provider
+                        )
+                    );
+                });
+            }
+        );
+
+        const timer = setTimeout(() => {
+            req.destroy();
+            finishReject(
+                new LlmRequestError(
+                    504,
+                    'PROVIDER_TIMEOUT',
+                    `${label} took too long to respond.`,
+                    byokConfig.provider
+                )
+            );
+        }, timeoutMs);
+
+        req.on('close', () => clearTimeout(timer));
+        req.on('error', (err) => {
+            finishReject(
+                new LlmRequestError(
+                    502,
+                    'PROVIDER_ERROR',
+                    `Could not reach ${label}: ${scrubApiKey(err.message, byokConfig.apiKey)}`,
+                    byokConfig.provider
+                )
+            );
+        });
+
+        req.write(bodyBuffer);
+        req.end();
+    });
+
+const parseJsonBodyOrThrow = async <T>(
+    res: SimpleHttpResponse,
+    byokConfig: ByokConfig
+): Promise<T> => {
+    const rawText = await res.text();
+    const label = AI_PROVIDER_PRESETS[byokConfig.provider].label;
+    let parsed: T & { error?: { message?: string } | string };
+    try {
+        parsed = JSON.parse(rawText) as T & { error?: { message?: string } | string };
+    } catch {
+        throw new LlmRequestError(
+            502,
+            'PROVIDER_ERROR',
+            `${label} returned a non-JSON response. Confirm the endpoint URL and model.`,
+            byokConfig.provider
+        );
+    }
+    if (parsed && typeof parsed === 'object' && parsed.error) {
+        const errMsg =
+            typeof parsed.error === 'string'
+                ? parsed.error
+                : parsed.error.message || 'Upstream returned an error payload.';
+        throw normalizeProviderError(res.status, errMsg, byokConfig);
+    }
+    return parsed;
+};
+
 const extractOpenAiContent = (payload: {
     choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }>;
 }): string => {
@@ -310,7 +454,8 @@ const extractOpenAiContent = (payload: {
     if (typeof content === 'string') return content;
     if (Array.isArray(content)) {
         return content
-            .map((part) => (part && typeof part.text === 'string' ? part.text : ''))
+            .filter((part) => part && (!part.type || part.type === 'text' || part.type === 'output_text'))
+            .map((part) => (typeof part.text === 'string' ? part.text : ''))
             .join('');
     }
     return '';
@@ -425,9 +570,9 @@ const callAnthropicByok = async (
         );
 
         if (res.ok) {
-            const payload = (await res.json()) as {
+            const payload = await parseJsonBodyOrThrow<{
                 content?: Array<{ type?: string; text?: string }>;
-            };
+            }>(res, byokConfig);
             const text = (payload.content ?? [])
                 .filter((block) => !block.type || block.type === 'text')
                 .map((block) => block.text ?? '')
@@ -474,10 +619,13 @@ const callOpenAiCompatibleByok = async (
     timeoutMs: number
 ): Promise<GenerateTextResult> => {
     const preset = AI_PROVIDER_PRESETS[byokConfig.provider];
-    const endpoint =
+    const pinnedCustom =
         byokConfig.provider === 'custom'
-            ? resolveChatCompletionsEndpoint(byokConfig.baseUrl ?? '')
-            : preset.endpoint!;
+            ? await resolvePinnedCustomBaseUrl(byokConfig.baseUrl ?? '')
+            : null;
+    const endpoint = pinnedCustom
+        ? resolveChatCompletionsEndpoint(pinnedCustom.baseUrl)
+        : preset.endpoint!;
 
     const wantsJson = options.responseMimeType === 'application/json';
     let useMaxCompletionTokens = false;
@@ -519,21 +667,24 @@ const callOpenAiCompatibleByok = async (
             body.response_format = { type: 'json_object' };
         }
 
-        const res = await fetchWithTimeout(
-            endpoint,
-            {
-                method: 'POST',
-                headers,
-                body: JSON.stringify(body),
-            },
-            timeoutMs,
-            byokConfig
-        );
+        const serializedBody = JSON.stringify(body);
+        const res: SimpleHttpResponse = pinnedCustom
+            ? await requestPinnedHttps(endpoint, headers, serializedBody, pinnedCustom, timeoutMs, byokConfig)
+            : await fetchWithTimeout(
+                  endpoint,
+                  {
+                      method: 'POST',
+                      headers,
+                      body: serializedBody,
+                  },
+                  timeoutMs,
+                  byokConfig
+              );
 
         if (res.ok) {
-            const payload = (await res.json()) as {
+            const payload = await parseJsonBodyOrThrow<{
                 choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }>;
-            };
+            }>(res, byokConfig);
             return {
                 text: extractOpenAiContent(payload),
                 jsonMode: wantsJson

@@ -7,7 +7,11 @@ import {
     resolveChatCompletionsEndpoint,
     LlmRequestError,
 } from '../config/aiProviders';
-import { validateCustomBaseUrl } from '../services/urlSafety.service';
+import {
+    isBlockedIpAddress,
+    validateCustomBaseUrl,
+    resolvePinnedCustomBaseUrl,
+} from '../services/urlSafety.service';
 import {
     extractByokConfig,
     generateText,
@@ -133,6 +137,35 @@ describe('Task 1: SSRF URL safety validator', () => {
             'https://api.example.com/v1'
         );
     });
+
+    it.each([
+        '::0',
+        '0::0',
+        '::127.0.0.1',
+        '::7f00:1',
+        '::a9fe:a9fe',
+        '::ffff:0:169.254.169.254',
+        '::ffff:0:a9fe:a9fe',
+        '64:ff9b::169.254.169.254',
+        '64:ff9b:1::1',
+        '100::1',
+        '2001:db8::1',
+        '2001::1',
+        '2002:7f00:1::',
+        'fec0::1',
+    ])('isBlockedIpAddress blocks special/IPv4-embedding IPv6 address %s', (ip) => {
+        expect(isBlockedIpAddress(ip)).toBe(true);
+    });
+
+    it('resolvePinnedCustomBaseUrl returns validated pinned IP metadata alongside normalized base URL', async () => {
+        mockedLookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+        await expect(resolvePinnedCustomBaseUrl('https://api.example.com/v1/')).resolves.toEqual({
+            baseUrl: 'https://api.example.com/v1',
+            hostname: 'api.example.com',
+            pinnedAddress: '93.184.216.34',
+            pinnedFamily: 4,
+        });
+    });
 });
 
 const makeMockRequest = (headers: Record<string, string | undefined>): Request => {
@@ -169,6 +202,8 @@ describe('Task 2: llm.service extractByokConfig & scrubApiKey', () => {
 
     it.each([
         ['missing api key with provider', { 'x-ai-provider': 'openai' }],
+        ['whitespace-only api key header', { 'x-ai-api-key': '   ' }],
+        ['whitespace-only provider header', { 'x-ai-provider': '   ' }],
         ['short api key', { 'x-ai-provider': 'openai', 'x-ai-api-key': 'short' }],
         ['control char in api key', { 'x-ai-provider': 'openai', 'x-ai-api-key': 'sk-valid\nnewline' }],
         ['unknown provider', { 'x-ai-provider': 'unknown', 'x-ai-api-key': 'sk-valid-12345' }],
@@ -311,6 +346,65 @@ describe('Task 2: llm.service provider adapters and verify probe', () => {
         expect(fourthBody.max_completion_tokens).toBe(1024);
         expect(fourthBody.temperature).toBeUndefined();
         expect(fourthBody.response_format).toBeUndefined();
+    });
+
+    it('handles OpenAI-compatible array content and ignores reasoning/thinking parts', async () => {
+        mockFetch.mockResolvedValue(
+            makeJsonResponse(200, {
+                choices: [
+                    {
+                        message: {
+                            content: [
+                                { type: 'reasoning', text: 'Let me think {not: valid json}' },
+                                { type: 'thinking', text: '{"wrong":true}' },
+                                { type: 'text', text: '{"ok":true,' },
+                                { type: 'output_text', text: '"supported":true}' },
+                            ],
+                        },
+                    },
+                ],
+            })
+        );
+
+        const result = await generateTextWithMeta(
+            'Return JSON',
+            { maxOutputTokens: 1024, responseMimeType: 'application/json' },
+            { provider: 'openrouter', apiKey: 'sk-or-test-123456', model: 'openai/gpt-4o-mini' }
+        );
+
+        expect(result.text).toBe('{"ok":true,"supported":true}');
+    });
+
+    it('turns non-JSON 200 OK HTML responses into 502 PROVIDER_ERROR instead of SyntaxError', async () => {
+        mockFetch.mockResolvedValue(
+            makeJsonResponse(200, '<html><body>Landing page</body></html>')
+        );
+
+        await expect(
+            generateTextWithMeta(
+                'Return JSON',
+                { maxOutputTokens: 128, responseMimeType: 'application/json' },
+                { provider: 'openai', apiKey: 'sk-test-123456', model: 'gpt-4o-mini' }
+            )
+        ).rejects.toMatchObject({
+            status: 502,
+            code: 'PROVIDER_ERROR',
+        });
+    });
+
+    it('turns Anthropic non-JSON 200 OK responses into 502 PROVIDER_ERROR', async () => {
+        mockFetch.mockResolvedValue(makeJsonResponse(200, '<html>proxy error</html>'));
+
+        await expect(
+            generateTextWithMeta(
+                'Hello',
+                { maxOutputTokens: 128 },
+                { provider: 'anthropic', apiKey: 'sk-ant-test-12345', model: 'claude-sonnet-4-20250514' }
+            )
+        ).rejects.toMatchObject({
+            status: 502,
+            code: 'PROVIDER_ERROR',
+        });
     });
 
     it('verifyByokConfig sends 1024 max tokens and reports all checks passed on valid JSON', async () => {

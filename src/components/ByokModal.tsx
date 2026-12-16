@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -53,6 +53,7 @@ export function ByokModal({ open, initialView, autoVerify, onFinish }: ByokModal
   const [isVerifying, setIsVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<VerifyKeyResponse | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const verifySeqRef = useRef(0);
 
   const meta = getProviderMeta(provider);
 
@@ -63,17 +64,21 @@ export function ByokModal({ open, initialView, autoVerify, onFinish }: ByokModal
       model: string;
       baseUrl?: string;
     }) => {
+      const seq = verifySeqRef.current + 1;
+      verifySeqRef.current = seq;
       setView("verify");
       setIsVerifying(true);
       setVerifyResult(null);
       setFormError(null);
 
       const result = await verifyConfig(candidate);
+      if (verifySeqRef.current !== seq) return;
       setVerifyResult(result);
       setIsVerifying(false);
 
       if (result.ok) {
         const signature = await computeConfigSignature(candidate);
+        if (verifySeqRef.current !== seq) return;
         saveConfig({
           enabled: true,
           provider: candidate.provider,
@@ -93,6 +98,7 @@ export function ByokModal({ open, initialView, autoVerify, onFinish }: ByokModal
   );
 
   useEffect(() => {
+    verifySeqRef.current += 1;
     if (!open) return;
 
     const nextProvider = config?.provider ?? "gemini";
@@ -167,6 +173,7 @@ export function ByokModal({ open, initialView, autoVerify, onFinish }: ByokModal
   };
 
   const handleUseServerKey = () => {
+    verifySeqRef.current += 1;
     if (config) {
       toggleEnabled(false);
     }
@@ -175,7 +182,9 @@ export function ByokModal({ open, initialView, autoVerify, onFinish }: ByokModal
   };
 
   const handleClearKey = () => {
+    verifySeqRef.current += 1;
     clearConfig();
+    setIsVerifying(false);
     setApiKey("");
     setBaseUrl("");
     setVerifyResult(null);
@@ -193,6 +202,8 @@ export function ByokModal({ open, initialView, autoVerify, onFinish }: ByokModal
 
   const handleDialogOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
+      verifySeqRef.current += 1;
+      setIsVerifying(false);
       onFinish(false);
     }
   };
